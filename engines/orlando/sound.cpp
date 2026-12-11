@@ -21,6 +21,7 @@
  */
 
 #include "common/scummsys.h"
+#include "common/util.h"
 
 #include "audio/mixer.h"
 #include "audio/audiostream.h"
@@ -112,6 +113,35 @@ class Orlando_ADPCMStream : public Audio::Ima_ADPCMStream {
 	uint8 _decodedSampleCount;
 	int16 _decodedSamples[kSamplesPerData * 2]; // make room for two channels even if we only need one
 
+	/**
+	 * IMA ADPCM step reconstruction as used by the original game.
+	 *
+	 * This is equivalent to the standard sum-of-shifted-steps variant,
+	 * which differs slightly from Audio::Ima_ADPCMStream::decodeIMA()
+	 * because the latter multiplies before dividing and thus rounds
+	 * differently. The original EXE uses this exact variant.
+	 */
+	int16 decodeOrlandoIMA(byte code, int channel) {
+		int32 step = _imaTable[_status.ima_ch[channel].stepIndex];
+		int32 diff = step >> 3;
+
+		if (code & 4)
+			diff += step;
+		if (code & 2)
+			diff += step >> 1;
+		if (code & 1)
+			diff += step >> 2;
+		if (code & 8)
+			diff = -diff;
+
+		int32 sample = CLIP<int32>(_status.ima_ch[channel].last + diff, -32768, 32767);
+		_status.ima_ch[channel].last = sample;
+		_status.ima_ch[channel].stepIndex += _stepAdjustTable[code];
+		_status.ima_ch[channel].stepIndex = CLIP<int32>(_status.ima_ch[channel].stepIndex, 0, ARRAYSIZE(_imaTable) - 1);
+
+		return (int16)sample;
+	}
+
 public:
 	Orlando_ADPCMStream(Common::SeekableReadStream *stream, DisposeAfterUse::Flag disposeAfterUse, uint32 size, int rate, int channels)
 		: Ima_ADPCMStream(stream, disposeAfterUse, size, rate, channels, 0), kDecodedSampleMax(kSamplesPerData * _channels), _decodedSampleCount(0)  {
@@ -129,7 +159,7 @@ public:
 				for (int channel = 0; channel < _channels; channel++) {
 					uint32 data = _stream->readUint32LE();
 					for (int i = 0; i < kSamplesPerData; i++) {
-						_decodedSamples[i + channel * kSamplesPerData] = decodeIMA((data >> i * 4) & 0x0f, channel);
+						_decodedSamples[i + channel * kSamplesPerData] = decodeOrlandoIMA((data >> i * 4) & 0x0f, channel);
 					}
 				}
 				_decodedSampleCount = kDecodedSampleMax;
@@ -150,8 +180,12 @@ public:
 SoundManager::SoundManager(OrlandoEngine *vm) : _vm(vm) {
 }
 
-Common::SeekableReadStream *SoundManager::makeHeaderless(Common::SeekableReadStream *stream, int headerSize) const {
-	return new Common::SeekableSubReadStream(stream, headerSize, stream->size() - headerSize, DisposeAfterUse::YES);
+Common::SeekableReadStream *SoundManager::makeHeaderless(Common::SeekableReadStream *stream, int headerSize, uint32 dataSize) const {
+	uint32 end = stream->size();
+	if (dataSize != 0)
+		end = MIN<uint32>(end, (uint32)headerSize + dataSize);
+
+	return new Common::SeekableSubReadStream(stream, (uint32)headerSize, end, DisposeAfterUse::YES);
 }
 
 Audio::SeekableAudioStream *SoundManager::loadRawAudio(Common::SeekableReadStream *stream, Audio::Mixer::SoundType type) const {
@@ -209,11 +243,11 @@ Audio::SeekableAudioStream *SoundManager::loadHeaderAudio(Common::SeekableReadSt
 	switch (format) {
 	case kAudioAdpcmMono:
 	case kAudioAdpcmStereo:
-		audio = new Orlando_ADPCMStream(makeHeaderless(stream, 24), DisposeAfterUse::YES, size, rate, channels);
+		audio = new Orlando_ADPCMStream(makeHeaderless(stream, 24, size), DisposeAfterUse::YES, size, rate, channels);
 		break;
 	case kAudioGSM16:
 	case kAudioGSM22:
-		audio = new GSMStream(makeHeaderless(stream, 36), DisposeAfterUse::YES, kGSM610MS, rate);
+		audio = new GSMStream(makeHeaderless(stream, 36, size), DisposeAfterUse::YES, kGSM610MS, rate);
 		break;
 	default:
 		audio = loadRawAudio(stream, type);

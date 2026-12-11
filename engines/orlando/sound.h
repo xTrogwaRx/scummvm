@@ -48,9 +48,10 @@ class SoundManager {
 	 * Removes the header from a stream. Shortcut for substream since most decoders expect an audio stream to start with data.
 	 * @param stream Source stream.
 	 * @param headerSize Number of bytes to skip.
-	 * @return SubStream starting after the header.
+	 * @param dataSize Size of the data following the header, or 0 to use the rest of the stream.
+	 * @return SubStream containing just the data.
 	 */
-	Common::SeekableReadStream *makeHeaderless(Common::SeekableReadStream *stream, int headerSize) const;
+	Common::SeekableReadStream *makeHeaderless(Common::SeekableReadStream *stream, int headerSize, uint32 dataSize = 0) const;
 	/**
 	 * Creates a raw PCM stream based on the type of audio passed:
 	 * @li Music (.mus) - 8bit 16khz Stereo

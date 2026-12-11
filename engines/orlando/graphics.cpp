@@ -25,6 +25,7 @@
 #include "common/rect.h"
 #include "common/stream.h"
 #include "common/system.h"
+#include "common/ustr.h"
 #include "engines/util.h"
 #include "graphics/font.h"
 #include "graphics/surface.h"
@@ -134,7 +135,19 @@ void GraphicsManager::drawTransparent(const Graphics::Surface &surface, const Co
 }
 
 void GraphicsManager::drawText(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
-	_vm->getResourceManager()->getFont()->drawString(_screenBuffer, text, pos.x, pos.y, width, color.toUint(), align);
+	Graphics::Font *font = _vm->getResourceManager()->getFont();
+
+	if (_vm->isVersionRU()) {
+		// The Russian releases store text in a keyboard-layout/Cyrillic
+		// byte encoding, and their embedded font maps each byte value to
+		// a glyph.  Bypass UTF-8 decoding and draw the bytes one by one.
+		Common::U32String raw;
+		for (uint i = 0; i < text.size(); i++)
+			raw += (Common::U32String::value_type)(byte)text[i];
+		font->drawString(_screenBuffer, raw, pos.x, pos.y, width, color.toUint(), align);
+	} else {
+		font->drawString(_screenBuffer, text, pos.x, pos.y, width, color.toUint(), align);
+	}
 }
 
 void GraphicsManager::drawShadowRect(const Common::Rect &rect, float shadow, int bevel) {

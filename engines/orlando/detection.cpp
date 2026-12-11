@@ -65,6 +65,10 @@ bool OrlandoEngine::isVersionHP() const {
 bool OrlandoEngine::isVersionDC() const {
 	return _gameDescription->platform == Common::kPlatformWindows;
 }
+/** Is this the Russian localization? */
+bool OrlandoEngine::isVersionRU() const {
+	return _gameDescription->language == Common::RU_RUS;
+}
 
 /**
  * Known game variants:

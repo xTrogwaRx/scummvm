@@ -45,6 +45,14 @@ class ResourceManager {
 	Common::Archive *_globalPak, *_resourcePak;
 	Graphics::Font *_font;
 
+	/**
+	 * Loads the Cyrillic font embedded in the Russian executable.
+	 * The Russian release doesn't use the ASCII/CE font from RESOURCE.PAK
+	 * for its text; the keyboard-layout/Cyrillic glyphs are stored in
+	 * JackOrlando.exe itself.
+	 */
+	Graphics::Font *loadRussianFont() const;
+
 public:
 	ResourceManager(OrlandoEngine *vm);
 	~ResourceManager();

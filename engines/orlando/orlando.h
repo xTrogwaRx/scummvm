@@ -76,6 +76,7 @@ public:
 	bool isVersionSP() const;
 	bool isVersionHP() const;
 	bool isVersionDC() const;
+	bool isVersionRU() const;
 	bool hasFeature(EngineFeature f) const override;
 };
 

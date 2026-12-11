@@ -141,24 +141,26 @@ bool MainMenu::run() {
 	Common::Rect kUiButton = Common::Rect(0, 0, 180, 34);
 	kUiButton.translate(kUiWindow.left + 25, kUiWindow.top + 60);
 
+	const bool ru = _vm->isVersionRU();
+
 	graphics->drawShadowRect(kUiWindow, 0.5f, 5);
-	graphics->drawText("\x04=MAIN MENU=\x04", Common::Point(kUiWindow.left, kUiWindow.top + 16), kUiWindow.width(), _textColors[0], Graphics::kTextAlignCenter);
-	if (graphics->drawButton("Introduction", kUiButton, _textColors[1])) {
+	graphics->drawText(ru ? "\x04=VTY\xDE =\x04" : "\x04=MAIN MENU=\x04", Common::Point(kUiWindow.left, kUiWindow.top + 16), kUiWindow.width(), _textColors[0], Graphics::kTextAlignCenter);
+	if (graphics->drawButton(ru ? "Ghjkju" : "Introduction", kUiButton, _textColors[1])) {
 		_vm->gotoScene(new AvxVideo(_vm, "INTRO"));
 	}
 	kUiButton.translate(0, 38);
-	if (graphics->drawButton("New game", kUiButton, _textColors[1])) {
+	if (graphics->drawButton(ru ? "Yjdfz buhf" : "New game", kUiButton, _textColors[1])) {
 		if (!_vm->newGame())
 			return false;
 		_vm->gotoScene(new Scene(_vm, "SC001"));
 	}
 	kUiButton.translate(0, 38);
-	if (graphics->drawButton("Load game", kUiButton, _textColors[1])) {
+	if (graphics->drawButton(ru ? "Pfuhepbnm" : "Load game", kUiButton, _textColors[1])) {
 		GUI::SaveLoadChooser dialog = GUI::SaveLoadChooser(_("Load game:"), _("Load"), false);
 		dialog.runModalWithCurrentTarget();
 	}
 	kUiButton.translate(0, 38);
-	if (graphics->drawButton("Exit", kUiButton, _textColors[1])) {
+	if (graphics->drawButton(ru ? "Ds\xF5" "jl" : "Exit", kUiButton, _textColors[1])) {
 		_vm->quitGame();
 	}
 

@@ -22,11 +22,16 @@
 
 #include "common/scummsys.h"
 
+#include "common/config-manager.h"
 #include "common/file.h"
+#include "common/fs.h"
+#include "common/memstream.h"
+#include "common/path.h"
 
 #include "orlando/resource.h"
 #include "orlando/pak_archive.h"
 #include "orlando/font.h"
+#include "orlando/orlando.h"
 
 namespace Orlando {
 
@@ -53,13 +58,58 @@ bool ResourceManager::loadCommonResources() {
 	if (!(_resourcePak = loadPakArchive("resource.pak")))
 		return false;
 
-	if (Common::File *file = loadResourceFile("jack.fnt")) {
-		_font = new Font(file);
-	} else {
-		return false;
+	if (_vm->isVersionRU()) {
+		_font = loadRussianFont();
+		if (_font == nullptr)
+			warning("ResourceManager: Failed to load the embedded Russian font, falling back to JACK.FNT");
+	}
+
+	if (_font == nullptr) {
+		if (Common::File *file = loadResourceFile("jack.fnt")) {
+			_font = new Font(file);
+		} else {
+			return false;
+		}
 	}
 
 	return true;
+}
+
+Graphics::Font *ResourceManager::loadRussianFont() const {
+	// The Russian localisation does not use the ASCII/CE font from
+	// RESOURCE.PAK.  Its keyboard-layout/Cyrillic font is embedded in
+	// JackOrlando.exe at virtual address 0x50CF68 (file offset 0x10CF68
+	// in the known Russian Director's Cut executable).
+	static const uint32 kFontOffset = 0x10CF68;
+	static const uint32 kFontSize = 0x9280; // 37504 bytes
+
+	Common::FSNode gameDir(Common::Path(ConfMan.get("path")));
+	Common::FSNode exeNode = gameDir.getChild("JackOrlando.exe");
+	if (!exeNode.exists())
+		return nullptr;
+
+	Common::File exe;
+	if (!exe.open(exeNode)) {
+		warning("ResourceManager: Could not open %s for the Russian font", exeNode.getPath().toString().c_str());
+		return nullptr;
+	}
+
+	if (exe.size() < kFontOffset + kFontSize) {
+		warning("ResourceManager: %s is too small for the embedded Russian font", exeNode.getPath().toString().c_str());
+		return nullptr;
+	}
+
+	byte *fontData = (byte *)malloc(kFontSize);
+	if (fontData == nullptr)
+		return nullptr;
+
+	exe.seek(kFontOffset);
+	if (exe.read(fontData, kFontSize) != kFontSize) {
+		free(fontData);
+		return nullptr;
+	}
+
+	return new Font(new Common::MemoryReadStream(fontData, kFontSize, DisposeAfterUse::YES));
 }
 
 Common::Archive *ResourceManager::loadPakArchive(const Common::String &filename) const {

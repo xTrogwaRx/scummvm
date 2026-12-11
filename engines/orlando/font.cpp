@@ -38,7 +38,7 @@ Font::Font(Common::SeekableReadStream *stream) : _chars(nullptr), _width(0), _he
 	_chars = new FontChar[kNumChars];
 	// Read character metrics
 	for (int i = 0; i < kNumChars; i++) {
-		_chars[i].offset = stream->readSint16LE();
+		_chars[i].offset = stream->readUint16LE();
 		_chars[i].width = stream->readByte();
 		_chars[i].height = stream->readByte();
 		_chars[i].data = new byte[_chars[i].width * _chars[i].height];

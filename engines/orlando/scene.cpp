@@ -53,7 +53,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 	}
 }
 
-Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0) {
+Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f) {
 	debug("Scene: Loading %s", id.c_str());
 }
 

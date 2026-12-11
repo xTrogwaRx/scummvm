@@ -22,6 +22,7 @@
 
 #include "common/scummsys.h"
 
+#include "common/debug.h"
 #include "common/rect.h"
 #include "common/stream.h"
 #include "common/system.h"
@@ -35,15 +36,17 @@
 #include "orlando/orlando.h"
 #include "orlando/resource.h"
 #include "orlando/mouse.h"
+#include "orlando/scene.h"
 
 namespace Orlando {
 
 const Graphics::PixelFormat GraphicsManager::kScreenFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 
-GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr) {
+GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _brightnessBuffer(nullptr), _brightnessValue(1.0f) {
 }
 
 GraphicsManager::~GraphicsManager() {
+	delete _brightnessBuffer;
 	delete _screenBuffer;
 }
 
@@ -54,18 +57,47 @@ bool GraphicsManager::setupScreen() {
 	}
 
 	_screenBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
+	_brightnessBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
 	return true;
 }
 
 void GraphicsManager::updateScreen() {
 	OSystem *system = _vm->_system;
+	float brightness = _vm->getScene() ? _vm->getScene()->getBrightness() : 1.0f;
+	static float lastLoggedBrightness = -1.0f;
+	if (brightness != lastLoggedBrightness) {
+		debug("GraphicsManager: brightness %f", brightness);
+		lastLoggedBrightness = brightness;
+	}
 
-	system->copyRectToScreen(_screenBuffer->getPixels(), _screenBuffer->pitch, 0, 0, _screenBuffer->w, _screenBuffer->h);
-	/*
-	Graphics::Surface *screen = system->lockScreen();
-	screen->copyRectToSurface(*_screenBuffer, 0, 0, Common::Rect(0, 0, _screenBuffer->w, _screenBuffer->h));
-	system->unlockScreen();
-	*/
+	if (brightness < 0.999f && _brightnessBuffer != nullptr) {
+		if (brightness != _brightnessValue) {
+			for (uint32 color = 0; color < 65536; color++) {
+				uint8 r, g, b;
+				kScreenFormat.colorToRGB(color, r, g, b);
+				r = (uint8)(r * brightness);
+				g = (uint8)(g * brightness);
+				b = (uint8)(b * brightness);
+				_brightnessLut[color] = kScreenFormat.RGBToColor(r, g, b);
+			}
+			_brightnessValue = brightness;
+		}
+
+		const uint16 *src = (const uint16 *)_screenBuffer->getPixels();
+		uint16 *dst = (uint16 *)_brightnessBuffer->getPixels();
+		const int srcPitch = _screenBuffer->pitch / 2;
+		const int dstPitch = _brightnessBuffer->pitch / 2;
+
+		for (int y = 0; y < kScreenHeight; y++) {
+			for (int x = 0; x < kScreenWidth; x++) {
+				dst[y * dstPitch + x] = _brightnessLut[src[y * srcPitch + x]];
+			}
+		}
+
+		system->copyRectToScreen(dst, _brightnessBuffer->pitch, 0, 0, kScreenWidth, kScreenHeight);
+	} else {
+		system->copyRectToScreen(_screenBuffer->getPixels(), _screenBuffer->pitch, 0, 0, _screenBuffer->w, _screenBuffer->h);
+	}
 
 	system->updateScreen();
 }

@@ -95,7 +95,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // SetScrollX2
 	&ScriptInterpreter::cmdUnknown, // SetPosXY
 	&ScriptInterpreter::cmdUnknown, // SetChkPrior
-	&ScriptInterpreter::cmdUnknown, // Brightness
+	&ScriptInterpreter::cmdBrightness,
 	&ScriptInterpreter::cmdSetPerspY,
 	&ScriptInterpreter::cmdMoveP,
 	&ScriptInterpreter::cmdUnknown, // StopAnimaFrame: unused
@@ -559,6 +559,16 @@ bool ScriptInterpreter::cmdSetPositionE(const MacroCommand &cmd) {
 	int y = toInt(cmd.args[3]);
 
 	_vm->getScene()->getElement(element)->setPosition(Common::Point(x, y));
+	return true;
+}
+
+bool ScriptInterpreter::cmdBrightness(const MacroCommand &cmd) {
+	float brightness = CLIP<float>(toFloat(cmd.args[1]), 0.0f, 1.0f);
+	debug("ScriptInterpreter: BRIGHTNESS %f", brightness);
+
+	if (_vm->getScene() != nullptr)
+		_vm->getScene()->setBrightness(brightness);
+
 	return true;
 }
 

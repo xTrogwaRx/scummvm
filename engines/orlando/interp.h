@@ -186,6 +186,11 @@ class ScriptInterpreter {
 	 */
 	bool cmdSetPositionE(const MacroCommand &cmd);
 	/**
+	 * BRIGHTNESS <value>
+	 * Sets the scene brightness multiplier.
+	 */
+	bool cmdBrightness(const MacroCommand &cmd);
+	/**
 	 * SETPERSPY <person> <y>
 	 * Changes a person's Y perspective.
 	 */

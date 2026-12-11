@@ -66,6 +66,7 @@ protected:
 	Graphics::Surface *_background;
 	int _scrollX, _perspYMin, _perspYMax;
 	float _scalePersp;
+	float _brightness;
 	Common::Array<Common::Point> _lightSources;
 	Common::Array<Triangle> _walkRegions;
 	TextColor _textColors[3];
@@ -122,6 +123,8 @@ public:
 	int getPerspectiveYMin() const { return _perspYMin; }
 	int getPerspectiveYMax() const { return _perspYMax; }
 	float getPerspectiveScale() const { return _scalePersp; }
+	float getBrightness() const { return _brightness; }
+	void setBrightness(float brightness) { _brightness = brightness; }
 
 	Common::File *loadFile(const Common::String &filename, bool optional = false);
 	Graphics::Surface *loadSurface(const Common::String &filename, int bpp);

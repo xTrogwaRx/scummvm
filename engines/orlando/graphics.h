@@ -62,6 +62,9 @@ class GraphicsManager {
 
 	OrlandoEngine *_vm;
 	Graphics::ManagedSurface *_screenBuffer;
+	Graphics::ManagedSurface *_brightnessBuffer;
+	float _brightnessValue;
+	uint16 _brightnessLut[65536];
 
 	/** Alpha-blends a color. */
 	inline uint16 colorAlpha(uint16 color, float alpha) {

@@ -81,7 +81,20 @@ protected:
 	Common::HashMap<Common::String, Insertion*> _insertions;
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
-	Common::HashMap<Common::String, Audio::SoundHandle> _effectHandles;
+
+	static const int kEffectChannelCount = 11;
+	struct EffectChannel {
+		Audio::SoundHandle handle;
+		Common::String sound;
+		int volume;
+
+		EffectChannel() : volume(0) {}
+	};
+	EffectChannel _effectChannels[kEffectChannelCount];
+	Common::HashMap<Common::String, int> _effectChannelsBySound;
+
+	void startEffect(const Common::String &sound, int channel, int volume);
+	void stopEffectChannel(int channel);
 
 	/** Loads configurations and graphics. */
 	bool loadCcg();
@@ -132,10 +145,10 @@ public:
 	/** Plays a sound effect with separate left/right volumes (0-64). */
 	void playEffect(const Common::String &sound, int left, int right);
 	/**
-	 * Plays a trackable sound effect.
-	 * @return Handle for the effect, also stored by its original name.
+	 * Plays a trackable sound effect on an original effect channel.
+	 * Channel 0 plays on channels 1 and 2.
 	 */
-	Audio::SoundHandle playSoundEffect(const Common::String &sound, int left, int right);
+	void playSoundEffect(const Common::String &sound, int channel, int volume);
 	/** Changes the volume of an effect started with playSoundEffect(). */
 	void setEffectVolume(const Common::String &sound, int volume);
 	/** Stops an effect started with playSoundEffect(). */

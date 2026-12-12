@@ -401,43 +401,98 @@ void Scene::playEffect(const Common::String &sound, int left, int right) {
 		_vm->getSoundManager()->playFile(file, Audio::Mixer::kSFXSoundType, false, volume, balance);
 }
 
-Audio::SoundHandle Scene::playSoundEffect(const Common::String &sound, int left, int right) {
-	const int total = CLIP<int>(left + right, 0, 128);
-	const int volume = CLIP<int>(total * Audio::Mixer::kMaxChannelVolume / 128, 0, Audio::Mixer::kMaxChannelVolume);
-	const int balance = (total > 0) ? CLIP<int>((right - left) * 127 / total, -127, 127) : 0;
+void Scene::stopEffectChannel(int channel) {
+	if (channel <= 0 || channel >= kEffectChannelCount)
+		return;
 
-	Audio::SoundHandle handle;
+	EffectChannel &effect = _effectChannels[channel];
+	if (!effect.sound.empty()) {
+		Common::HashMap<Common::String, int>::iterator i = _effectChannelsBySound.find(effect.sound);
+		if (i != _effectChannelsBySound.end() && i->_value == channel)
+			_effectChannelsBySound.erase(effect.sound);
+	}
+
+	if (_vm->_mixer->isSoundHandleActive(effect.handle))
+		_vm->_mixer->stopHandle(effect.handle);
+
+	effect.sound.clear();
+	effect.volume = 0;
+}
+
+void Scene::startEffect(const Common::String &sound, int channel, int volume) {
+	channel = CLIP<int>(channel, 1, kEffectChannelCount - 1);
+	stopEffectChannel(channel);
+
+	if (volume <= 0)
+		return;
+
 	Common::File *file = loadFile(_vm->getSoundManager()->getSfx(sound));
-	if (file != nullptr)
-		handle = _vm->getSoundManager()->playFile(file, Audio::Mixer::kSFXSoundType, false, volume, balance);
-	_effectHandles[sound] = handle;
-	return handle;
+	if (file == nullptr)
+		return;
+
+	const int channelVolume = CLIP<int>(volume, 0, 64) * Audio::Mixer::kMaxChannelVolume / 64;
+	EffectChannel &effect = _effectChannels[channel];
+	effect.handle = _vm->getSoundManager()->playFile(file, Audio::Mixer::kSFXSoundType, false, channelVolume);
+	if (!_vm->_mixer->isSoundHandleActive(effect.handle))
+		return;
+
+	effect.sound = sound;
+	effect.volume = volume;
+	_effectChannelsBySound[sound] = channel;
+}
+
+void Scene::playSoundEffect(const Common::String &sound, int channel, int volume) {
+	if (channel == 0) {
+		startEffect(sound, 1, volume);
+		startEffect(sound, 2, volume);
+	} else {
+		// The original maps channels 11..20 onto the 1..10 bank.
+		if (channel > 10)
+			channel -= 10;
+		startEffect(sound, channel, volume);
+	}
 }
 
 void Scene::setEffectVolume(const Common::String &sound, int volume) {
-	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
-	if (i == _effectHandles.end() || !_vm->_mixer->isSoundHandleActive(i->_value))
+	Common::HashMap<Common::String, int>::const_iterator i = _effectChannelsBySound.find(sound);
+	if (i == _effectChannelsBySound.end())
+		return;
+
+	const int channel = i->_value;
+	if (channel <= 0 || channel >= kEffectChannelCount)
+		return;
+
+	EffectChannel &effect = _effectChannels[channel];
+	if (!_vm->_mixer->isSoundHandleActive(effect.handle))
 		return;
 
 	if (volume <= 0) {
-		_vm->_mixer->stopHandle(i->_value);
+		stopEffectChannel(channel);
 		return;
 	}
 
-	const int total = CLIP<int>(volume * 2, 0, 128);
-	const int channelVolume = CLIP<int>(total * Audio::Mixer::kMaxChannelVolume / 128, 0, Audio::Mixer::kMaxChannelVolume);
-	_vm->_mixer->setChannelVolume(i->_value, channelVolume);
+	effect.volume = CLIP<int>(volume, 0, 64);
+	const int channelVolume = effect.volume * Audio::Mixer::kMaxChannelVolume / 64;
+	_vm->_mixer->setChannelVolume(effect.handle, channelVolume);
 }
 
 void Scene::stopEffect(const Common::String &sound) {
-	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
-	if (i != _effectHandles.end() && _vm->_mixer->isSoundHandleActive(i->_value))
-		_vm->_mixer->stopHandle(i->_value);
+	Common::HashMap<Common::String, int>::const_iterator i = _effectChannelsBySound.find(sound);
+	if (i != _effectChannelsBySound.end())
+		stopEffectChannel(i->_value);
 }
 
 bool Scene::isEffectPlaying(const Common::String &sound) {
-	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
-	return i != _effectHandles.end() && _vm->_mixer->isSoundHandleActive(i->_value);
+	Common::HashMap<Common::String, int>::const_iterator i = _effectChannelsBySound.find(sound);
+	if (i == _effectChannelsBySound.end())
+		return false;
+
+	const int channel = i->_value;
+	if (channel <= 0 || channel >= kEffectChannelCount)
+		return false;
+
+	const EffectChannel &effect = _effectChannels[channel];
+	return effect.sound == sound && _vm->_mixer->isSoundHandleActive(effect.handle);
 }
 
 Graphics::Surface *Scene::loadSurface(const Common::String &filename, int bpp) {

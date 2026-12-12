@@ -541,12 +541,12 @@ bool ScriptInterpreter::cmdEffect(const MacroCommand &cmd) {
 
 	Common::String effect = cmd.args[1];
 	// The original parser keeps the last numeric argument as the volume and
-	// ignores the preceding balance-like value. ScummVM has no equivalent of
-	// the original ten sound channels, so the sound is played once.
+	// ignores the preceding balance-like value.
+	const int channel = cmd.args.size() > 2 ? toInt(cmd.args[2]) : 0;
 	const int volume = cmd.args.size() > 4 ? toInt(cmd.args[4]) :
 		(cmd.args.size() > 3 ? toInt(cmd.args[3]) : 64);
 
-	_vm->getScene()->playSoundEffect(effect, volume, volume);
+	_vm->getScene()->playSoundEffect(effect, channel, volume);
 	return true;
 }
 

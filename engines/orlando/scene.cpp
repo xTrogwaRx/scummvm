@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _talkColor(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_faceLeft(nullptr), _faceRight(nullptr), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -215,6 +215,15 @@ bool Scene::loadFcc() {
 		return true;
 	TextParser parser = TextParser(fcc);
 
+	// Original DAT_008fbab4. The first two entries are the no-face defaults;
+	// the following entries are selected by the loaded face index.
+	static const uint16 kFaceTextColors[] = {
+		0xffff, 0xffff, 0xae1c, 0xfc88, 0x9f71, 0xfc88,
+		0xae1c, 0x9f71, 0xfc88, 0xae1c, 0x9f71, 0xfc88,
+		0xae1c, 0x9f71, 0xfc88, 0xae1c
+	};
+	int faceIndex = 0;
+
 	while (!parser.eof()) {
 		Common::String id = parser.readString();
 		if (id.empty())
@@ -225,7 +234,11 @@ bool Scene::loadFcc() {
 			delete face;
 			return false;
 		}
+		const int colorIndex = faceIndex + 2;
+		if (colorIndex < ARRAYSIZE(kFaceTextColors))
+			face->setTextColor(kFaceTextColors[colorIndex]);
 		_faces[id] = face;
+		faceIndex++;
 	}
 
 	return true;
@@ -400,9 +413,15 @@ void Scene::hideFace(char side) {
 		_faceRight = nullptr;
 }
 
-void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom) {
+uint16 Scene::getFaceTextColor(char side) const {
+	const Face *face = (side == 'L') ? _faceLeft : _faceRight;
+	return face != nullptr ? face->getTextColor() : 0;
+}
+
+void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, uint16 faceFill) {
 	_talkText = text;
 	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
+	_talkFaceFill = faceFill;
 	_talkWidth = width;
 	_talkPos = pos;
 	_talkAlign = align;
@@ -427,10 +446,14 @@ void Scene::drawUI() {
 
 	if (_talkVisible && !_talkText.empty()) {
 		const int width = (_talkWidth > 0) ? _talkWidth : 300;
+		TextColor color = _textColors[_talkColor];
+		if (_talkFaceFill != 0)
+			color.fill = _talkFaceFill;
+
 		if (_talkBottom)
-			graphics->drawTextBottom(_talkText, _talkPos.x, _talkPos.y, width, _textColors[_talkColor], _talkAlign);
+			graphics->drawTextBottom(_talkText, _talkPos.x, _talkPos.y, width, color, _talkAlign);
 		else
-			graphics->drawTextWrapped(_talkText, _talkPos, width, _textColors[_talkColor], _talkAlign);
+			graphics->drawTextWrapped(_talkText, _talkPos, width, color, _talkAlign);
 	}
 
 	graphics->endUI();

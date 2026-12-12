@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }

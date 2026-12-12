@@ -86,6 +86,7 @@ protected:
 	Face *_faceRight;
 	Common::String _talkText;
 	int _talkColor;
+	uint16 _talkFaceFill;
 	int _talkWidth;
 	Common::Point _talkPos;
 	Graphics::TextAlign _talkAlign;
@@ -144,7 +145,8 @@ public:
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
 	void showFace(const Common::String &id, char side);
 	void hideFace(char side);
-	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false);
+	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, uint16 faceFill = 0);
+	uint16 getFaceTextColor(char side) const;
 	void clearTalkText() { _talkVisible = false; }
 	Person *getPerson(const Common::String &id);
 	Area *getArea(const Common::String &id) { return _areas.getValOrDefault(id, nullptr); }

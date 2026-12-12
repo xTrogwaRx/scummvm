@@ -402,13 +402,16 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 			Common::Point pos;
 			Graphics::TextAlign align = Graphics::kTextAlignCenter;
 			bool bottom = false;
+			uint16 faceFill = 0;
 
 			if (person == "LEFT") {
 				pos = Common::Point(0, 140);
 				align = Graphics::kTextAlignCenter;
+				faceFill = _vm->getScene()->getFaceTextColor('L');
 			} else if (person == "RIGHT") {
 				pos = Common::Point(640 - width, 140);
 				align = Graphics::kTextAlignCenter;
+				faceFill = _vm->getScene()->getFaceTextColor('R');
 			} else if (person == "POS") {
 				pos = Common::Point((640 - width) / 2, 140);
 			} else {
@@ -427,7 +430,7 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 				}
 			}
 
-			_vm->getScene()->setTalkText(option.text, color, width, pos, align, bottom);
+			_vm->getScene()->setTalkText(option.text, color, width, pos, align, bottom, faceFill);
 		}
 		_macro->setWaiting(wait);
 		return !wait;

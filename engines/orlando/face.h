@@ -41,6 +41,7 @@ class GraphicsManager;
  */
 class Face {
 	Common::String _id;
+	uint16 _textColor;
 	Graphics::Surface *_head;
 	Common::Point _eyesPos;
 	Graphics::Surface *_eyes[3];
@@ -51,6 +52,8 @@ public:
 	Face(const Common::String &id);
 	~Face();
 	bool load(TextParser &parser, Scene *scene);
+	uint16 getTextColor() const { return _textColor; }
+	void setTextColor(uint16 color) { _textColor = color; }
 	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) const;
 };
 

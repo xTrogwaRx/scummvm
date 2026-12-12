@@ -727,14 +727,14 @@ bool Scene::run() {
 		if (!locked && macro->isActive() && macro->isLocked())
 			locked = true;
 	}
-	_vm->getMouse()->setVisible(!locked);
+	_vm->getMouse()->setVisible(_activeDialog != nullptr || !locked);
 
 	// Handle player input
 	if (_vm->getJack()) {
 		_vm->getJack()->update(time, this);
 
 		if (_activeDialog != nullptr) {
-			if (!locked && _vm->getMouse()->getLeftButton() == kButtonReleased) {
+			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
 				const Common::Point mousePos = _vm->getMouse()->getPosition();
 				int count = 0;
 				for (int i = 0; i < _activeDialog->getOptionCount(); i++) {

@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _animationStart(0), _blinkInterval(0), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }
@@ -68,11 +68,19 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 	if (_head != nullptr)
 		graphics->drawTransparent(*_head, pos);
 
-	if (_eyes[0] != nullptr)
-		graphics->drawTransparent(*_eyes[(time / 400) % ARRAYSIZE(_eyes)], pos + _eyesPos);
+	if (_eyes[0] != nullptr) {
+		// Original DAT_005036c4 blink sequence: 0, 1, 0, 1, 2.
+		// The sequence runs for 25 frames every 150 (left) / 160 (right).
+		static const byte kBlinkSequence[] = { 0, 1, 0, 1, 2 };
+		const uint32 frame = (time - _animationStart) / 16;
+		const uint32 phase = _blinkInterval > 0 ? (frame % _blinkInterval) : 0;
+		const int eyeFrame = (_blinkInterval > 0 && phase < 25)
+			? kBlinkSequence[phase % ARRAYSIZE(kBlinkSequence)] : 0;
+		graphics->drawTransparent(*_eyes[eyeFrame], pos + _eyesPos);
+	}
 
 	if (_mouth[0] != nullptr)
-		graphics->drawTransparent(*_mouth[(time / 100) % ARRAYSIZE(_mouth)], pos + _mouthPos);
+		graphics->drawTransparent(*_mouth[0], pos + _mouthPos);
 }
 
 } // End of namespace Orlando

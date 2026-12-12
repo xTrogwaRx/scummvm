@@ -42,6 +42,8 @@ class GraphicsManager;
 class Face {
 	Common::String _id;
 	uint16 _textColor;
+	uint32 _animationStart;
+	int _blinkInterval;
 	Graphics::Surface *_head;
 	Common::Point _eyesPos;
 	Graphics::Surface *_eyes[3];
@@ -54,6 +56,8 @@ public:
 	bool load(TextParser &parser, Scene *scene);
 	uint16 getTextColor() const { return _textColor; }
 	void setTextColor(uint16 color) { _textColor = color; }
+	void setBlinkInterval(int interval) { _blinkInterval = interval; }
+	void restartAnimation(uint32 time) { _animationStart = time; }
 	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) const;
 };
 

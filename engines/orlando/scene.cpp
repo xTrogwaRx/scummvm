@@ -400,10 +400,14 @@ void Scene::showFace(const Common::String &id, char side) {
 		return;
 	}
 
-	if (side == 'L')
+	if (side == 'L') {
 		_faceLeft = face;
-	else if (side == 'R')
+		face->setBlinkInterval(150);
+	} else if (side == 'R') {
 		_faceRight = face;
+		face->setBlinkInterval(160);
+	}
+	face->restartAnimation(_vm->getTotalPlayTime());
 }
 
 void Scene::hideFace(char side) {
@@ -422,6 +426,11 @@ void Scene::setTalkText(const Common::String &text, int color, int width, const 
 	_talkText = text;
 	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
 	_talkFaceFill = faceFill;
+	const uint32 animationTime = _vm->getTotalPlayTime();
+	if (_faceLeft != nullptr)
+		_faceLeft->restartAnimation(animationTime);
+	if (_faceRight != nullptr)
+		_faceRight->restartAnimation(animationTime);
 	_talkWidth = width;
 	_talkPos = pos;
 	_talkAlign = align;
@@ -441,12 +450,12 @@ void Scene::drawUI() {
 
 	if (_faceLeft != nullptr) {
 		graphics->drawBevelRect(Common::Rect(Common::Point(2, kFaceY), kFaceSize, kFaceSize), 0.5f, 2);
-		_faceLeft->draw(graphics, Common::Point(2, kFaceY), time);
+		_faceLeft->draw(graphics, Common::Point(2 + 2, kFaceY + 2), time);
 	}
 	if (_faceRight != nullptr) {
 		const int faceX = kScreenWidth - kFaceSize - 2;
 		graphics->drawBevelRect(Common::Rect(Common::Point(faceX, kFaceY), kFaceSize, kFaceSize), 0.5f, 2);
-		_faceRight->draw(graphics, Common::Point(faceX, kFaceY), time);
+		_faceRight->draw(graphics, Common::Point(faceX + 2, kFaceY + 2), time);
 	}
 
 	if (_talkVisible && !_talkText.empty()) {

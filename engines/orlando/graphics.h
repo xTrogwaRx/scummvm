@@ -97,8 +97,6 @@ public:
 	void endUI() { _uiActive = false; }
 	/** Clears the UI overlay before the scene draws it again. */
 	void clearUI();
-	/** Darkens a rectangular part of the scene buffer by blending it with black. */
-	void dimRect(const Common::Rect &rect, float alpha);
 	/**
 	 * Loads a raw bitmap (normally *.BM) into a surface. They are uncompressed
 	 * images composed of:
@@ -176,6 +174,8 @@ public:
 	 * @param bevel Amount of bevel in pixels.
 	 */
 	void drawShadowRect(const Common::Rect &rect, float shadow, int bevel = 0);
+	/** Draws a rectangular window backdrop with a beveled border. */
+	void drawBevelRect(const Common::Rect &rect, float shadow, int bevel);
 	/**
 	 * Draws a clickable button on screen.
 	 * @param text Button text.

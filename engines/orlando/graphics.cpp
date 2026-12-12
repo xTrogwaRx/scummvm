@@ -249,21 +249,6 @@ void GraphicsManager::drawText(const Common::String &text, const Common::Point &
 	}
 }
 
-void GraphicsManager::dimRect(const Common::Rect &rect, float alpha) {
-	const int left = MAX<int>(0, rect.left);
-	const int top = MAX<int>(0, rect.top);
-	const int right = MIN<int>(kScreenWidth, rect.right);
-	const int bottom = MIN<int>(kScreenHeight, rect.bottom);
-	const float scale = CLIP<float>(1.0f - alpha, 0.0f, 1.0f);
-
-	for (int y = top; y < bottom; y++) {
-		for (int x = left; x < right; x++) {
-			uint16 *pixel = (uint16 *)_screenBuffer->getBasePtr(x, y);
-			*pixel = colorAlpha(*pixel, scale);
-		}
-	}
-}
-
 void GraphicsManager::drawTextWrapped(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
 	Graphics::Font *font = _vm->getResourceManager()->getFont();
 	if (font == nullptr) {
@@ -285,6 +270,26 @@ void GraphicsManager::drawTextBottom(const Common::String &text, int centerX, in
 	const int top = bottomY - lines.size() * kTextLineHeight;
 	for (uint i = 0; i < lines.size(); i++)
 		drawText(lines[i], Common::Point(centerX - width / 2, top + i * kTextLineHeight), width, color, align);
+}
+
+void GraphicsManager::drawBevelRect(const Common::Rect &rect, float shadow, int bevel) {
+	const int left = MAX<int>(0, rect.left);
+	const int top = MAX<int>(0, rect.top);
+	const int right = MIN<int>(kScreenWidth, rect.right);
+	const int bottom = MIN<int>(kScreenHeight, rect.bottom);
+
+	for (int y = top; y < bottom; y++) {
+		for (int x = left; x < right; x++) {
+			float alpha = shadow;
+			if (x < left + bevel || y < top + bevel)
+				alpha -= shadow / 2.0f;
+			if (x >= right - bevel || y >= bottom - bevel)
+				alpha += shadow / 2.0f;
+
+			uint16 *pixel = (uint16 *)_screenBuffer->getBasePtr(x, y);
+			*pixel = colorAlpha(*pixel, 1.0f - CLIP<float>(alpha, 0.0f, 1.0f));
+		}
+	}
 }
 
 void GraphicsManager::drawShadowRect(const Common::Rect &rect, float shadow, int bevel) {

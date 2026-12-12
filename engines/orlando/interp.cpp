@@ -396,7 +396,30 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 		dialog->talk(_vm);
 		if (dialog->getOptionCount() > 0) {
 			const DialogOption &option = dialog->getOption(0);
-			_vm->getScene()->setTalkText(option.text, color, option.width, person.firstChar());
+			const int width = option.width > 0 ? option.width : 300;
+			Common::Point pos;
+			Graphics::TextAlign align = Graphics::kTextAlignCenter;
+			bool bottom = false;
+
+			if (person == "LEFT") {
+				pos = Common::Point(0, 140);
+				align = Graphics::kTextAlignLeft;
+			} else if (person == "RIGHT") {
+				pos = Common::Point(640 - width, 140);
+				align = Graphics::kTextAlignLeft;
+			} else if (person == "POS") {
+				pos = Common::Point((640 - width) / 2, 140);
+			} else {
+				Person *speaker = _vm->getScene()->getPerson(person);
+				if (speaker != nullptr) {
+					pos = Common::Point((int)speaker->getPosition().x, (int)speaker->getPosition().y - 100);
+					bottom = true;
+				} else {
+					pos = Common::Point((640 - width) / 2, 140);
+				}
+			}
+
+			_vm->getScene()->setTalkText(option.text, color, width, pos, align, bottom);
 		}
 		_macro->setWaiting(wait);
 		return !wait;

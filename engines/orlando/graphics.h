@@ -155,6 +155,10 @@ public:
 	 * @param align Text alignment relative to the width.
 	 */
 	void drawText(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align = Graphics::kTextAlignLeft);
+	/** Draws word-wrapped text starting at pos. */
+	void drawTextWrapped(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align = Graphics::kTextAlignLeft);
+	/** Draws word-wrapped text with its bottom edge at bottomY. */
+	void drawTextBottom(const Common::String &text, int centerX, int bottomY, int width, const TextColor &color, Graphics::TextAlign align = Graphics::kTextAlignCenter);
 	/**
 	 * Draws a filled rectangle with shadow color.
 	 * @param rect Rectangle coordinates.

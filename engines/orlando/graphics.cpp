@@ -197,6 +197,38 @@ void GraphicsManager::drawText(const Common::String &text, const Common::Point &
 	}
 }
 
+void GraphicsManager::drawTextWrapped(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
+	Graphics::Font *font = _vm->getResourceManager()->getFont();
+	if (_vm->isVersionRU() || font == nullptr) {
+		drawText(text, pos, width, color, align);
+		return;
+	}
+
+	Common::Array<Common::String> lines;
+	font->wordWrapText(text, width, lines);
+	const int lineHeight = font->getFontHeight();
+	for (uint i = 0; i < lines.size(); i++)
+		drawText(lines[i], Common::Point(pos.x, pos.y + i * lineHeight), width, color, align);
+}
+
+void GraphicsManager::drawTextBottom(const Common::String &text, int centerX, int bottomY, int width, const TextColor &color, Graphics::TextAlign align) {
+	Graphics::Font *font = _vm->getResourceManager()->getFont();
+	if (font == nullptr)
+		return;
+
+	if (_vm->isVersionRU()) {
+		drawText(text, Common::Point(centerX - width / 2, bottomY - font->getFontHeight()), width, color, align);
+		return;
+	}
+
+	Common::Array<Common::String> lines;
+	font->wordWrapText(text, width, lines);
+	const int lineHeight = font->getFontHeight();
+	const int top = bottomY - lines.size() * lineHeight;
+	for (uint i = 0; i < lines.size(); i++)
+		drawText(lines[i], Common::Point(centerX - width / 2, top + i * lineHeight), width, color, align);
+}
+
 void GraphicsManager::drawShadowRect(const Common::Rect &rect, float shadow, int bevel) {
 	// TODO: Figure out the original game blending formula
 	Common::Rect fill(rect);

@@ -720,12 +720,23 @@ bool ScriptInterpreter::cmdIff(const MacroCommand &cmd) {
 	Common::String var = cmd.args[1];
 	Common::String op = cmd.args[2];
 	int value = toInt(cmd.args[3]);
+	int varValue = _vm->getVariable(var);
 
 	bool condition = false;
 	if (op == "<")
-		condition = (_vm->getVariable(var) < value);
+		condition = (varValue < value);
 	else if (op == ">")
-		condition = (_vm->getVariable(var) > value);
+		condition = (varValue > value);
+	else if (op == "<=")
+		condition = (varValue <= value);
+	else if (op == ">=")
+		condition = (varValue >= value);
+	else if (op == "==" || op == "=")
+		condition = (varValue == value);
+	else if (op == "!=" || op == "<>")
+		condition = (varValue != value);
+	else
+		warning("ScriptInterpreter: IFF: Unknown operator '%s'", op.c_str());
 
 	if (condition) {
 		return true;

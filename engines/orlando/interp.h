@@ -272,7 +272,8 @@ class ScriptInterpreter {
 	bool cmdNormalMacro(const MacroCommand &cmd);
 	/**
 	 * IFF <var> <op> <value>
-	 * Executes block if <var> is less or greater than <value>.
+	 * Executes block if <var> matches the comparison.
+	 * Supported operators: <, >, <=, >=, ==, != (and = / <> aliases).
 	 */
 	bool cmdIff(const MacroCommand &cmd);
 	/**

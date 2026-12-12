@@ -84,7 +84,7 @@ void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
 }
 
 void Insertion::nextFrame(uint32 time, Person *person) {
-	while (_playing && time >= _time + person->getDelay()) {
+	if (_playing && time >= _time + person->getDelay()) {
 		_time += person->getDelay();
 		_curFrame++;
 		if (_curFrame >= _frames.size()) {

@@ -101,7 +101,7 @@ void Person::setData(uint32 delay, float scale, int perspective, int walk) {
 }
 
 void Person::update(uint32 time, Scene *scene) {
-	while (isWalking() && time >= _time + _delay) {
+	if (isWalking() && time >= _time + _delay) {
 		_time += _delay;
 		_curFrame = wrap(_curFrame + _dirWalk, 0, (int)_framesWalk[_dir].size());
 

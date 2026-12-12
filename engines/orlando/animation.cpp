@@ -140,7 +140,7 @@ void Animation::play(bool reverse, int delay, PlayMode mode, int rec, uint32 tim
 }
 
 void Animation::nextFrame(uint32 time, const Element *element) {
-	while (_playing && time >= _time + _delay) {
+	if (_playing && time >= _time + _delay) {
 		_time += _delay;
 		if (_flx) {
 			_playing = _flx->nextFrame(_loop);

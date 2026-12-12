@@ -31,7 +31,7 @@
 
 namespace Orlando {
 
-Insertion::Insertion(const Common::String &id) : _id(id), _time(0), _curFrame(0), _playing(false), _flipped(false) {
+Insertion::Insertion(const Common::String &id) : _id(id), _time(0), _curFrame(0), _playing(false), _flipped(false), _speed(1.0f) {
 }
 
 Insertion::~Insertion() {
@@ -73,11 +73,12 @@ bool Insertion::load(TextParser &parser, Scene *scene) {
 	return true;
 }
 
-void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
+void Insertion::init(bool play, bool flip, uint32 time, Person *person, float speed) {
 	_playing = play;
 	_flipped = flip;
 	_curFrame = 0;
 	_time = time;
+	_speed = (speed > 0.0f) ? speed : 1.0f;
 	person->draw(_frames[_curFrame], _flipped);
 	// This reveals hidden objects
 	person->getWindow()->setVisible(true);
@@ -85,7 +86,7 @@ void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
 
 void Insertion::nextFrame(uint32 time, Person *person) {
 	const int kMaxCatchUpSteps = 3;
-	const uint32 delay = person->getDelay() ? person->getDelay() : 1;
+	const uint32 delay = MAX<uint32>(1, (uint32)(person->getDelay() / _speed));
 	int steps = 0;
 
 	while (_playing && time >= _time + delay && steps < kMaxCatchUpSteps) {

@@ -342,15 +342,15 @@ bool ScriptInterpreter::cmdWalkTo(const MacroCommand &cmd) {
 bool ScriptInterpreter::cmdRunInsertion(const MacroCommand &cmd) {
 	Common::String person = cmd.args[1];
 	Common::String insertion = cmd.args[2];
-	bool flip = toInt(cmd.args[4]);
+	float speed = cmd.args.size() > 3 ? toFloat(cmd.args[3]) : 1.0f;
+	bool flip = cmd.args.size() > 4 ? toInt(cmd.args[4]) : false;
 	bool wait = waitUntilComplete(cmd);
-	// TODO: Extra arguments
 
 	Insertion *ins = _vm->getScene()->getInsertion(insertion);
 	Person *p = _vm->getScene()->getPerson(person);
 	if (!_macro->isWaiting()) {
 		p->setInsertion(ins);
-		ins->init(true, flip, _time, p);
+		ins->init(true, flip, _time, p, speed);
 		_macro->setWaiting(wait);
 		return !wait;
 	} else {

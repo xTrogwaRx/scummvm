@@ -90,6 +90,7 @@ public:
 	Insertion *getInsertion() { return _ins; }
 	void setInsertion(Insertion *ins) { _ins = ins; }
 	Vector2 getPosition() const { return _pos; }
+	Common::Rect getDrawRect();
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
 	void setPerspectiveYMin(int perspective) { _perspYMin = perspective; }
 	Window *getWindow() { return _window; }

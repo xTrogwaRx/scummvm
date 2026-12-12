@@ -149,6 +149,26 @@ void Person::addWalkEffect(int frame, const Common::String &sound, int left, int
 	_walkEffects.push_back(effect);
 }
 
+Common::Rect Person::getDrawRect() {
+	calcDrawScale();
+
+	if (_framesWalk[_dir].empty() || _curFrame < 0 || _curFrame >= (int)_framesWalk[_dir].size())
+		return Common::Rect();
+
+	const PFrame &frame = _framesWalk[_dir][_curFrame];
+	if (frame.surface == nullptr)
+		return Common::Rect();
+
+	Vector2 offset(frame.offsetX, frame.offsetY);
+	if (_flipped)
+		offset.x = frame.offsetXFlip;
+	const Vector2 drawPos = _pos - offset * _scaleDraw;
+	const int width = (int)(frame.surface->w * _scaleDraw);
+	const int height = (int)(frame.surface->h * _scaleDraw);
+
+	return Common::Rect((int)drawPos.x, (int)drawPos.y, (int)drawPos.x + width, (int)drawPos.y + height);
+}
+
 void Person::draw(const PFrame &frame, bool flipped) {
 	calcDrawScale();
 

@@ -414,8 +414,14 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 			} else {
 				Person *speaker = _vm->getScene()->getPerson(person);
 				if (speaker != nullptr) {
-					pos = Common::Point((int)speaker->getPosition().x, (int)speaker->getPosition().y - 100);
-					bottom = true;
+					const Common::Rect bounds = speaker->getDrawRect();
+					if (bounds.width() > 0 && bounds.height() > 0) {
+						pos = Common::Point((bounds.left + bounds.right) / 2, bounds.top - 10);
+						bottom = true;
+					} else {
+						pos = Common::Point((int)speaker->getPosition().x, (int)speaker->getPosition().y - 100);
+						bottom = true;
+					}
 				} else {
 					pos = Common::Point((640 - width) / 2, 140);
 				}

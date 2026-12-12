@@ -44,14 +44,14 @@ class OrlandoEngine;
 class SoundManager {
 	enum MusicFadeState {
 		kMusicFadeNone,
-		kMusicFadeOut,
-		kMusicFadeIn
+		kMusicFadeOut
 	};
 
 	OrlandoEngine *_vm;
 	Audio::SoundHandle _music;
 	Common::String _currentMusic;
 	Common::String _pendingMusic;
+	int _musicVolume;
 	int _musicFadeStep;
 	int _pendingFadeIn;
 	MusicFadeState _musicFade;

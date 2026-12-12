@@ -177,7 +177,7 @@ public:
 	}
 };
 
-SoundManager::SoundManager(OrlandoEngine *vm) : _vm(vm), _musicFadeStep(0), _pendingFadeIn(0), _musicFade(kMusicFadeNone) {
+SoundManager::SoundManager(OrlandoEngine *vm) : _vm(vm), _musicVolume(0), _musicFadeStep(0), _pendingFadeIn(0), _musicFade(kMusicFadeNone) {
 }
 
 Common::SeekableReadStream *SoundManager::makeHeaderless(Common::SeekableReadStream *stream, int headerSize, uint32 dataSize) const {
@@ -282,6 +282,16 @@ Audio::SoundHandle SoundManager::playFile(Common::SeekableReadStream *stream, Au
 	return handle;
 }
 
+// The original uses 0..64 volume units and starts music at DAT_009FFB72 = 35.
+// ScummVM applies the user's music volume separately, so map the original
+// target to the full mixer channel volume.
+static const int kMusicVolumeTarget = 35;
+
+static int musicVolumeToMixer(int volume) {
+	volume = CLIP<int>(volume, 0, kMusicVolumeTarget);
+	return volume * Audio::Mixer::kMaxChannelVolume / kMusicVolumeTarget;
+}
+
 void SoundManager::startMusic(const Common::String &filename, int fadeIn) {
 	ResourceManager *resources = _vm->getResourceManager();
 	const int kExt = 5;
@@ -309,15 +319,15 @@ void SoundManager::startMusic(const Common::String &filename, int fadeIn) {
 		return;
 	}
 
-	const int initialVolume = (fadeIn > 0) ? 0 : Audio::Mixer::kMaxChannelVolume;
-	Audio::SoundHandle handle = playFile(audio, Audio::Mixer::kMusicSoundType, true, initialVolume);
+	Audio::SoundHandle handle = playFile(audio, Audio::Mixer::kMusicSoundType, true, musicVolumeToMixer(kMusicVolumeTarget));
 	if (!_vm->_mixer->isSoundHandleActive(handle))
 		return;
 
 	_currentMusic = filename;
 	_pendingMusic.clear();
+	_musicVolume = kMusicVolumeTarget;
 	_musicFadeStep = fadeIn;
-	_musicFade = (fadeIn > 0) ? kMusicFadeIn : kMusicFadeNone;
+	_musicFade = kMusicFadeNone;
 }
 
 void SoundManager::playMusic(const Common::String &filename, int fadeOut, int fadeIn) {
@@ -344,6 +354,7 @@ void SoundManager::stopMusic() {
 	_vm->_mixer->stopHandle(_music);
 	_currentMusic.clear();
 	_pendingMusic.clear();
+	_musicVolume = 0;
 	_musicFadeStep = 0;
 	_pendingFadeIn = 0;
 	_musicFade = kMusicFadeNone;
@@ -359,37 +370,26 @@ void SoundManager::update() {
 		return;
 	}
 
-	const int maxVolume = Audio::Mixer::kMaxChannelVolume;
-	int step = _musicFadeStep * maxVolume / 64;
-	if (step < 1)
-		step = 1;
+	if (_musicFadeStep <= 0) {
+		_musicVolume = 0;
+	} else {
+		_musicVolume -= _musicFadeStep;
+	}
 
-	const int currentVolume = _vm->_mixer->getChannelVolume(_music);
+	if (_musicVolume <= 0) {
+		_vm->_mixer->stopHandle(_music);
+		_currentMusic.clear();
+		_musicFade = kMusicFadeNone;
 
-	if (_musicFade == kMusicFadeOut) {
-		if (currentVolume <= step) {
-			_vm->_mixer->stopHandle(_music);
-			_currentMusic.clear();
-			_musicFade = kMusicFadeNone;
-
-			if (!_pendingMusic.empty()) {
-				const int fadeIn = _pendingFadeIn;
-				_pendingFadeIn = 0;
-				const Common::String next = _pendingMusic;
-				_pendingMusic.clear();
-				startMusic(next, fadeIn);
-			}
-		} else {
-			_vm->_mixer->setChannelVolume(_music, currentVolume - step);
+		if (!_pendingMusic.empty()) {
+			const int fadeIn = _pendingFadeIn;
+			_pendingFadeIn = 0;
+			const Common::String next = _pendingMusic;
+			_pendingMusic.clear();
+			startMusic(next, fadeIn);
 		}
 	} else {
-		if (currentVolume + step >= maxVolume)
-			_vm->_mixer->setChannelVolume(_music, maxVolume);
-		else
-			_vm->_mixer->setChannelVolume(_music, currentVolume + step);
-
-		if (currentVolume + step >= maxVolume)
-			_musicFade = kMusicFadeNone;
+		_vm->_mixer->setChannelVolume(_music, musicVolumeToMixer(_musicVolume));
 	}
 }
 

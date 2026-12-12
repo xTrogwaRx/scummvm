@@ -73,11 +73,26 @@ void GraphicsManager::updateScreen() {
 	if (brightness < 0.999f && _brightnessBuffer != nullptr) {
 		if (brightness != _brightnessValue) {
 			for (uint32 color = 0; color < 65536; color++) {
+				if (color == 0) {
+					_brightnessLut[color] = 0;
+					continue;
+				}
+
 				uint8 r, g, b;
 				kScreenFormat.colorToRGB(color, r, g, b);
 				r = (uint8)(r * brightness);
 				g = (uint8)(g * brightness);
 				b = (uint8)(b * brightness);
+
+				// The original palette dimmer keeps non-zero colors visible
+				// (FUN_00415090 / FUN_00427210).
+				if (r == 0)
+					r = 1;
+				if (g == 0)
+					g = 1;
+				if (b == 0)
+					b = 1;
+
 				_brightnessLut[color] = kScreenFormat.RGBToColor(r, g, b);
 			}
 			_brightnessValue = brightness;

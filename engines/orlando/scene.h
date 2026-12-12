@@ -127,6 +127,8 @@ public:
 	void setBrightness(float brightness) { _brightness = brightness; }
 
 	Common::File *loadFile(const Common::String &filename, bool optional = false);
+	/** Plays a sound effect with separate left/right volumes (0-64). */
+	void playEffect(const Common::String &sound, int left, int right);
 	Graphics::Surface *loadSurface(const Common::String &filename, int bpp);
 	/** Places w1 after (over) w2. */
 	void moveWindowOver(Window *w1, Window *w2);

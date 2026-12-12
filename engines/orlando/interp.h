@@ -216,6 +216,11 @@ class ScriptInterpreter {
 	 */
 	bool cmdEOverE(const MacroCommand &cmd);
 	/**
+	 * WALKEFFECT <person> <frame> <sound> [unused] [left] [right]
+	 * Plays a footstep sound when a person reaches an animation frame.
+	 */
+	bool cmdWalkEffect(const MacroCommand &cmd);
+	/**
 	 * MUSIC <id> <?> <?>
 	 * Plays a music track.
 	 */

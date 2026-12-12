@@ -105,6 +105,11 @@ void Person::update(uint32 time, Scene *scene) {
 		_time += _delay;
 		_curFrame = wrap(_curFrame + _dirWalk, 0, (int)_framesWalk[_dir].size());
 
+		for (Common::Array<WalkEffect>::const_iterator i = _walkEffects.begin(); i != _walkEffects.end(); ++i) {
+			if (i->frame == _curFrame)
+				scene->playEffect(i->sound, i->left, i->right);
+		}
+
 		setPosition(_pos + _walk * _scaleDraw);
 		scene->zSort(this);
 		if (ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5) {
@@ -116,6 +121,20 @@ void Person::update(uint32 time, Scene *scene) {
 	if (_ins != nullptr) {
 		_ins->nextFrame(time, this);
 	}
+}
+
+void Person::addWalkEffect(int frame, const Common::String &sound, int left, int right) {
+	if (frame < 0) {
+		warning("Person: Invalid walk effect frame %d", frame);
+		return;
+	}
+
+	WalkEffect effect;
+	effect.frame = frame;
+	effect.sound = sound;
+	effect.left = left;
+	effect.right = right;
+	_walkEffects.push_back(effect);
 }
 
 void Person::draw(const PFrame &frame, bool flipped) {

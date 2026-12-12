@@ -63,8 +63,15 @@ class Person {
 protected:
 	static const int kDirections = 8;
 
+	struct WalkEffect {
+		int frame;
+		Common::String sound;
+		int left, right;
+	};
+
 	Common::String _id;
 	Common::Array<PFrame> _framesWalk[kDirections];
+	Common::Array<WalkEffect> _walkEffects;
 	Vector2 _pos, _walk;
 	Common::Point _dest;
 	Window *_window;
@@ -98,6 +105,7 @@ public:
 	void setData(uint32 delay, float scale, int perspective, int walk);
 	void update(uint32 time, Scene *scene);
 	void draw(const PFrame &frame, bool flipped);
+	void addWalkEffect(int frame, const Common::String &sound, int left, int right);
 	virtual void walkTo(const Common::Point &dest, uint32 time, int dir = kDirectionNone);
 	virtual void stay(int dir = kDirectionNone);
 	bool isOver(const Common::Point &pos) const;

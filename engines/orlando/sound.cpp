@@ -256,7 +256,7 @@ Audio::SeekableAudioStream *SoundManager::loadHeaderAudio(Common::SeekableReadSt
 	return audio;
 }
 
-Audio::SoundHandle SoundManager::playFile(Common::SeekableReadStream *stream, Audio::Mixer::SoundType type, bool loop) {
+Audio::SoundHandle SoundManager::playFile(Common::SeekableReadStream *stream, Audio::Mixer::SoundType type, bool loop, int volume, int balance) {
 	Audio::SeekableAudioStream *audio = loadHeaderAudio(stream, type);
 	if (audio == nullptr)
 		return Audio::SoundHandle();
@@ -266,11 +266,14 @@ Audio::SoundHandle SoundManager::playFile(Common::SeekableReadStream *stream, Au
 		_vm->_mixer->stopHandle(_music);
 	}
 
+	const byte channelVolume = (byte)CLIP<int>(volume, 0, Audio::Mixer::kMaxChannelVolume);
+	const int8 channelBalance = (int8)CLIP<int>(balance, -127, 127);
+
 	Audio::SoundHandle handle;
 	if (loop) {
-		_vm->_mixer->playStream(type, &handle, Audio::makeLoopingAudioStream(audio, 0));
+		_vm->_mixer->playStream(type, &handle, Audio::makeLoopingAudioStream(audio, 0), -1, channelVolume, channelBalance);
 	} else {
-		_vm->_mixer->playStream(type, &handle, audio);
+		_vm->_mixer->playStream(type, &handle, audio, -1, channelVolume, channelBalance);
 	}
 
 	if (type == Audio::Mixer::kMusicSoundType) {

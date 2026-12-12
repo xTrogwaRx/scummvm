@@ -82,9 +82,11 @@ public:
 	 * @param stream Stream to load data from. Freed after usage.
 	 * @param type Mixer channel.
 	 * @param loop Looping track.
+	 * @param volume Channel volume (0-255).
+	 * @param balance Stereo balance (-127 left to 127 right).
 	 * @return Handle to control the sound.
 	 */
-	Audio::SoundHandle playFile(Common::SeekableReadStream *stream, Audio::Mixer::SoundType type, bool loop = false);
+	Audio::SoundHandle playFile(Common::SeekableReadStream *stream, Audio::Mixer::SoundType type, bool loop = false, int volume = Audio::Mixer::kMaxChannelVolume, int balance = 0);
 	/**
 	 * Plays a music track. The location is determined based on the game version.
 	 * @param filename Source filename.

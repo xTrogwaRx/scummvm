@@ -39,6 +39,7 @@
 #include "orlando/insertion.h"
 #include "orlando/film.h"
 #include "orlando/macro.h"
+#include "orlando/sound.h"
 #include "orlando/jack.h"
 #include "orlando/window.h"
 #include "orlando/mouse.h"
@@ -388,6 +389,16 @@ Common::File *Scene::loadFile(const Common::String &filename, bool optional) {
 		warning("ResourceManager: File not found in PAK: %s", filename.c_str());
 	}
 	return file;
+}
+
+void Scene::playEffect(const Common::String &sound, int left, int right) {
+	const int total = CLIP<int>(left + right, 0, 128);
+	const int volume = CLIP<int>(total * Audio::Mixer::kMaxChannelVolume / 128, 0, Audio::Mixer::kMaxChannelVolume);
+	const int balance = (total > 0) ? CLIP<int>((right - left) * 127 / total, -127, 127) : 0;
+
+	Common::File *file = loadFile(_vm->getSoundManager()->getSfx(sound));
+	if (file != nullptr)
+		_vm->getSoundManager()->playFile(file, Audio::Mixer::kSFXSoundType, false, volume, balance);
 }
 
 Graphics::Surface *Scene::loadSurface(const Common::String &filename, int bpp) {

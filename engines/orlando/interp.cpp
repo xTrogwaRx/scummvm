@@ -107,7 +107,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdMusic,
 	&ScriptInterpreter::cmdMoveE,
 	&ScriptInterpreter::cmdUnknown, // BrightnessE
-	&ScriptInterpreter::cmdUnknown, // WalkEffect
+	&ScriptInterpreter::cmdWalkEffect,
 	&ScriptInterpreter::cmdUnknown, // HaveGun
 	&ScriptInterpreter::cmdUnknown, // NoHaveGun
 	&ScriptInterpreter::cmdActiveMacro, // TODO: ActiveMacroAt
@@ -621,6 +621,27 @@ bool ScriptInterpreter::cmdMoveE(const MacroCommand &cmd) {
 
 	Element *e = _vm->getScene()->getElement(element);
 	e->setPosition(e->getPosition() + Common::Point(x, y));
+	return true;
+}
+
+bool ScriptInterpreter::cmdWalkEffect(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4) {
+		warning("ScriptInterpreter: WALKEFFECT requires at least a person, frame and sound");
+		return true;
+	}
+
+	Common::String personId = cmd.args[1];
+	int frame = toInt(cmd.args[2]);
+	Common::String sound = cmd.args[3];
+	int left = cmd.args.size() > 5 ? toInt(cmd.args[5]) : 64;
+	int right = cmd.args.size() > 6 ? toInt(cmd.args[6]) : 64;
+
+	Person *person = _vm->getScene()->getPerson(personId);
+	if (person != nullptr)
+		person->addWalkEffect(frame, sound, left, right);
+	else
+		warning("ScriptInterpreter: Person %s not found", personId.c_str());
+
 	return true;
 }
 

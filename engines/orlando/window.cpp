@@ -31,28 +31,22 @@ namespace Orlando {
 
 Window::Window(const Common::Rect &bounds, uint32 order) :
 	_surface(new Graphics::ManagedSurface(bounds.width(), bounds.height(), GraphicsManager::kScreenFormat)),
-	_pos(bounds.left, bounds.top), _visible(true), _order(order) {
+	_clip(bounds), _pos(bounds.left, bounds.top), _visible(true), _order(order) {
 }
 
 Window::~Window() {
 	delete _surface;
 }
 
-void Window::resize(const Common::Rect &bounds) {
-	Common::Point oldPos = _pos;
-	Graphics::ManagedSurface *oldSurface = _surface;
-
-	_surface = new Graphics::ManagedSurface(bounds.width(), bounds.height(), GraphicsManager::kScreenFormat);
-	_pos = Common::Point(bounds.left, bounds.top);
-
-	// We need to copy the old contents to the new surface
-	Common::Rect srcRect(oldSurface->w, oldSurface->h);
-	_surface->blitFrom(*oldSurface, srcRect, oldPos - _pos);
-	delete oldSurface;
+void Window::setClip(const Common::Rect &clip) {
+	_clip = clip;
 }
 
 void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale) const {
-	_surface->clear();
+	Common::Rect clearRect = _clip;
+	clearRect.translate(-_pos.x, -_pos.y);
+	_surface->fillRect(clearRect, 0);
+
 	if (surface != nullptr) {
 		Common::Rect srcRect(surface->w, surface->h);
 		Common::Rect destRect(surface->w * scale, surface->h * scale);
@@ -63,7 +57,7 @@ void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos
 
 void Window::drawTo(GraphicsManager *graphics) const {
 	if (_visible)
-		graphics->drawTransparent(*_surface, _pos);
+		graphics->drawTransparent(*_surface, _pos, _clip);
 }
 
 bool Window::isOver(const Window *window) const {

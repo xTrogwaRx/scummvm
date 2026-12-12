@@ -42,6 +42,7 @@ class Window {
 	friend class Debugger;
 
 	Graphics::ManagedSurface *_surface;
+	Common::Rect _clip;
 	Common::Point _pos;
 	bool _visible;
 	uint32 _order;
@@ -54,7 +55,7 @@ public:
 	uint32 getOrder() const { return _order; }
 	void setOrder(uint32 order) { _order = order; }
 
-	void resize(const Common::Rect &bounds);
+	void setClip(const Common::Rect &clip);
 	void drawFrom(const Graphics::Surface *surface, const Common::Point &pos = Common::Point(), bool flipped = false, float scale = 1.0f) const;
 	void drawTo(GraphicsManager *graphics) const;
 	bool isOver(const Window *window) const;

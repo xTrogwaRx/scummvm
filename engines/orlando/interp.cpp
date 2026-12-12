@@ -243,11 +243,11 @@ bool ScriptInterpreter::cmdChWindow(const MacroCommand &cmd) {
 
 	Person *person = _vm->getScene()->getPerson(id);
 	if (person != nullptr) {
-		person->getWindow()->resize(window);
+		person->getWindow()->setClip(window);
 	} else {
 		Element *element = _vm->getScene()->getElement(id);
 		if (element != nullptr) {
-			element->getWindow()->resize(window);
+			element->getWindow()->setClip(window);
 		} else {
 			warning("ScriptInterpreter: Window %s not found", id.c_str());
 		}

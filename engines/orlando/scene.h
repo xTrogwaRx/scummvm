@@ -110,6 +110,8 @@ protected:
 
 	/** Draws dialog faces and the current talk text. */
 	void drawUI();
+	/** Returns enabled dialog option indices in the original display order. */
+	Common::Array<int> getDialogOptionOrder() const;
 	/** Loads configurations and graphics. */
 	bool loadCcg();
 	/** Loads dialogs. */

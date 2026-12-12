@@ -475,23 +475,45 @@ void Scene::drawUI() {
 	}
 
 	if (_activeDialog != nullptr) {
-		int count = 0;
-		for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
-			if (_activeDialog->getOption(i).enabled)
-				count++;
-		}
-
-		int y = kScreenHeight - 10 - count * 24;
-		for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
-			const DialogOption &option = _activeDialog->getOption(i);
-			if (!option.enabled)
-				continue;
+		const Common::Array<int> order = getDialogOptionOrder();
+		int y = kScreenHeight - 10 - (int)order.size() * 24;
+		for (uint i = 0; i < order.size(); i++) {
+			const DialogOption &option = _activeDialog->getOption(order[i]);
 			graphics->drawText(option.text, Common::Point(6, y), kScreenWidth - 12, _textColors[0], Graphics::kTextAlignLeft);
 			y += 24;
 		}
 	}
 
 	graphics->endUI();
+}
+
+Common::Array<int> Scene::getDialogOptionOrder() const {
+	Common::Array<int> order;
+	Common::Array<int> widths;
+
+	if (_activeDialog == nullptr)
+		return order;
+
+	Graphics::Font *font = _vm->getResourceManager()->getFont();
+	for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
+		const DialogOption &option = _activeDialog->getOption(i);
+		if (!option.enabled)
+			continue;
+
+		// The original sorts option windows by their text width (stable for
+		// equal widths) before placing them on screen.
+		const int width = font->getStringWidth(option.text);
+		int pos = (int)order.size();
+		order.push_back(i);
+		widths.push_back(width);
+		while (pos > 0 && widths[pos - 1] > widths[pos]) {
+			SWAP(order[pos - 1], order[pos]);
+			SWAP(widths[pos - 1], widths[pos]);
+			pos--;
+		}
+	}
+
+	return order;
 }
 
 Common::File *Scene::loadFile(const Common::String &filename, bool optional) {
@@ -736,19 +758,13 @@ bool Scene::run() {
 		if (_activeDialog != nullptr) {
 			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
 				const Common::Point mousePos = _vm->getMouse()->getPosition();
-				int count = 0;
-				for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
-					if (_activeDialog->getOption(i).enabled)
-						count++;
-				}
-
-				int y = 480 - 10 - count * 24;
-				for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
-					if (!_activeDialog->getOption(i).enabled)
-						continue;
+				const Common::Array<int> order = getDialogOptionOrder();
+				int y = 480 - 10 - (int)order.size() * 24;
+				for (uint i = 0; i < order.size(); i++) {
 					if (mousePos.y >= y && mousePos.y < y + 24) {
-						_activeDialog->setAnswer(i);
-						_activeDialog->talkOption(_vm, i);
+						const int option = order[i];
+						_activeDialog->setAnswer(option);
+						_activeDialog->talkOption(_vm, option);
 						_activeDialog = nullptr;
 						clearTalkText();
 						break;

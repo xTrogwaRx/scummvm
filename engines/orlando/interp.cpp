@@ -143,7 +143,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdContinueAnima,
 	&ScriptInterpreter::cmdUnknown, // LockWalk
 	&ScriptInterpreter::cmdUnknown, // UnLockWalk
-	&ScriptInterpreter::cmdUnknown, // WaitWhileEffect
+	&ScriptInterpreter::cmdWaitWhileEffect,
 	&ScriptInterpreter::cmdUnknown, // SetDarknessAnima
 	&ScriptInterpreter::cmdSetDirWalk,
 	&ScriptInterpreter::cmdUnknown, // Message: unused
@@ -531,12 +531,19 @@ bool ScriptInterpreter::cmdPOverE(const MacroCommand &cmd) {
 
 bool ScriptInterpreter::cmdEffect(const MacroCommand &cmd) {
 	Common::String effect = cmd.args[1];
-	// TODO: Extra arguments
+	int left = cmd.args.size() > 3 ? toInt(cmd.args[3]) : 64;
+	int right = cmd.args.size() > 4 ? toInt(cmd.args[4]) : 64;
 
-	Common::String filename = _vm->getSoundManager()->getSfx(effect);
-	Common::File *audio = _vm->getScene()->loadFile(filename);
-	_vm->getSoundManager()->playFile(audio, Audio::Mixer::kSFXSoundType);
+	_vm->getScene()->playSoundEffect(effect, left, right);
 	return true;
+}
+
+bool ScriptInterpreter::cmdWaitWhileEffect(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+
+	Common::String effect = cmd.args[1];
+	return !_vm->getScene()->isEffectPlaying(effect);
 }
 
 bool ScriptInterpreter::cmdHideE(const MacroCommand &cmd) {

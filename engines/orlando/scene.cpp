@@ -401,6 +401,24 @@ void Scene::playEffect(const Common::String &sound, int left, int right) {
 		_vm->getSoundManager()->playFile(file, Audio::Mixer::kSFXSoundType, false, volume, balance);
 }
 
+Audio::SoundHandle Scene::playSoundEffect(const Common::String &sound, int left, int right) {
+	const int total = CLIP<int>(left + right, 0, 128);
+	const int volume = CLIP<int>(total * Audio::Mixer::kMaxChannelVolume / 128, 0, Audio::Mixer::kMaxChannelVolume);
+	const int balance = (total > 0) ? CLIP<int>((right - left) * 127 / total, -127, 127) : 0;
+
+	Audio::SoundHandle handle;
+	Common::File *file = loadFile(_vm->getSoundManager()->getSfx(sound));
+	if (file != nullptr)
+		handle = _vm->getSoundManager()->playFile(file, Audio::Mixer::kSFXSoundType, false, volume, balance);
+	_effectHandles[sound] = handle;
+	return handle;
+}
+
+bool Scene::isEffectPlaying(const Common::String &sound) {
+	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
+	return i != _effectHandles.end() && _vm->_mixer->isSoundHandleActive(i->_value);
+}
+
 Graphics::Surface *Scene::loadSurface(const Common::String &filename, int bpp) {
 	Common::File *file = loadFile(filename);
 	if (file == nullptr || file->size() <= 1)

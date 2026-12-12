@@ -166,10 +166,15 @@ class ScriptInterpreter {
 	 */
 	bool cmdPOverE(const MacroCommand &cmd);
 	/**
-	 * EFFECT <id> <?> <?> <?>
-	 * Plays a sound effect.
+	 * EFFECT <id> <?> <left> <right>
+	 * Plays a trackable sound effect.
 	 */
 	bool cmdEffect(const MacroCommand &cmd);
+	/**
+	 * WAITWHILEEFFECT <id>
+	 * Waits while the sound effect <id> is still playing.
+	 */
+	bool cmdWaitWhileEffect(const MacroCommand &cmd);
 	/**
 	 * HIDEE <element>
 	 * Makes an element invisible.

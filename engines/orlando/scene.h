@@ -27,6 +27,7 @@
 #include "common/array.h"
 #include "common/hash-str.h"
 #include "common/list.h"
+#include "audio/mixer.h"
 #include "orlando/polygon.h"
 #include "orlando/graphics.h"
 
@@ -80,6 +81,7 @@ protected:
 	Common::HashMap<Common::String, Insertion*> _insertions;
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
+	Common::HashMap<Common::String, Audio::SoundHandle> _effectHandles;
 
 	/** Loads configurations and graphics. */
 	bool loadCcg();
@@ -129,6 +131,13 @@ public:
 	Common::File *loadFile(const Common::String &filename, bool optional = false);
 	/** Plays a sound effect with separate left/right volumes (0-64). */
 	void playEffect(const Common::String &sound, int left, int right);
+	/**
+	 * Plays a trackable sound effect.
+	 * @return Handle for the effect, also stored by its original name.
+	 */
+	Audio::SoundHandle playSoundEffect(const Common::String &sound, int left, int right);
+	/** Checks whether an effect started with playSoundEffect() is still playing. */
+	bool isEffectPlaying(const Common::String &sound);
 	Graphics::Surface *loadSurface(const Common::String &filename, int bpp);
 	/** Places w1 after (over) w2. */
 	void moveWindowOver(Window *w1, Window *w2);

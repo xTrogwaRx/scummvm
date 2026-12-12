@@ -446,9 +446,10 @@ void Scene::playSoundEffect(const Common::String &sound, int channel, int volume
 		startEffect(sound, 1, volume);
 		startEffect(sound, 2, volume);
 	} else {
-		// The original maps channels 11..20 onto the 1..10 bank.
-		if (channel > 10)
-			channel -= 10;
+		// Keep 11..20 as separate logical slots. The original normalizes them
+		// into 1..10 but reserves those slots in its four-channel mixer pool;
+		// without that reservation, normalizing would make volume changes on
+		// one sound affect another.
 		startEffect(sound, channel, volume);
 	}
 }

@@ -82,7 +82,7 @@ protected:
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
 
-	static const int kEffectChannelCount = 11;
+	static const int kEffectChannelCount = 21;
 	struct EffectChannel {
 		Audio::SoundHandle handle;
 		Common::String sound;

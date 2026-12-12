@@ -668,8 +668,22 @@ bool ScriptInterpreter::cmdWalkEffect(const MacroCommand &cmd) {
 	Common::String personId = cmd.args[1];
 	int frame = toInt(cmd.args[2]);
 	Common::String sound = cmd.args[3];
-	int left = cmd.args.size() > 5 ? toInt(cmd.args[5]) : 64;
-	int right = cmd.args.size() > 6 ? toInt(cmd.args[6]) : 64;
+	int left = 64;
+	int right = 64;
+
+	if (personId != "JACK") {
+		if (cmd.args.size() < 7) {
+			warning("ScriptInterpreter: WALKEFFECT for %s requires channel, enable and volume", personId.c_str());
+			return true;
+		}
+
+		// The original uses the last argument as volume and the preceding
+		// one as an enable flag. The channel argument is stored by the
+		// original but not used by its walk-effect playback.
+		const int enabled = toInt(cmd.args[5]);
+		const int volume = toInt(cmd.args[6]);
+		left = right = (enabled > 0) ? volume : 0;
+	}
 
 	Person *person = _vm->getScene()->getPerson(personId);
 	if (person != nullptr)

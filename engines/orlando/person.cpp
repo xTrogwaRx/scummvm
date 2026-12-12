@@ -110,7 +110,7 @@ void Person::update(uint32 time, Scene *scene) {
 		_curFrame = wrap(_curFrame + _dirWalk, 0, (int)_framesWalk[_dir].size());
 
 		for (Common::Array<WalkEffect>::const_iterator i = _walkEffects.begin(); i != _walkEffects.end(); ++i) {
-			if (i->frame == _curFrame)
+			if (i->frame == _curFrame && i->left + i->right > 0)
 				scene->playEffect(i->sound, i->left, i->right);
 		}
 

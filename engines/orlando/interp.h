@@ -226,8 +226,9 @@ class ScriptInterpreter {
 	 */
 	bool cmdEOverE(const MacroCommand &cmd);
 	/**
-	 * WALKEFFECT <person> <frame> <sound> [unused] [left] [right]
+	 * WALKEFFECT <person> <frame> <sound> [channel] [enable] [volume]
 	 * Plays a footstep sound when a person reaches an animation frame.
+	 * JACK only uses frame 0 / non-zero to select one of two sounds.
 	 */
 	bool cmdWalkEffect(const MacroCommand &cmd);
 	/**

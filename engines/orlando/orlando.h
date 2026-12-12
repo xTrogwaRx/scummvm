@@ -70,6 +70,7 @@ public:
 	Scene *getScene() { return _scene; }
 	int &getVariable(const Common::String &id) { return _vars[id]; }
 	Jack *getJack() { return _jack; }
+	int getWalkSpeed() const;
 
 	// Detection related functions
 	const ADGameDescription *_gameDescription;

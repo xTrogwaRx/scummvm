@@ -29,6 +29,7 @@
 #include "common/error.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "common/util.h"
 #include "graphics/framelimiter.h"
 
 #include "orlando/orlando.h"
@@ -56,6 +57,11 @@ OrlandoEngine::OrlandoEngine(OSystem *syst, const ADGameDescription *gameDesc) :
 	SearchMan.addSubDirectoryMatching(gameDataDir, "MUSIC");
 	SearchMan.addSubDirectoryMatching(gameDataDir, "MOVIES");
 	SearchMan.addSubDirectoryMatching(gameDataDir, "RESOURCE");
+}
+
+int OrlandoEngine::getWalkSpeed() const {
+	int walkSpeed = ConfMan.hasKey("orlando_walk_speed") ? ConfMan.getInt("orlando_walk_speed") : 1;
+	return CLIP(walkSpeed, 0, 6);
 }
 
 OrlandoEngine::~OrlandoEngine() {

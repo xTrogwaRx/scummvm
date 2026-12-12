@@ -3,6 +3,7 @@ MODULE := engines/orlando
 MODULE_OBJS = \
 	orlando.o \
 	detection.o \
+	options.o \
 	debugger.o \
 	pak_archive.o \
 	graphics.o \

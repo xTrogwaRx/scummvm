@@ -278,7 +278,13 @@ bool ScriptInterpreter::cmdInitFirst(const MacroCommand &cmd) {
 
 bool ScriptInterpreter::cmdSetPersonData(const MacroCommand &cmd) {
 	Common::String id = cmd.args[1];
-	int delay = ticksToMs(toInt(cmd.args[2]));
+	int delayTicks = toInt(cmd.args[2]);
+
+	// The original WalkSpeed option only affects Jack's animation delay.
+	if (id == "JACK")
+		delayTicks = MAX(1, delayTicks - _vm->getWalkSpeed());
+
+	int delay = ticksToMs(delayTicks);
 	float scale = toFloat(cmd.args[3]);
 	int perspY = toInt(cmd.args[4]);
 	int walkSpeed = toInt(cmd.args[5]);

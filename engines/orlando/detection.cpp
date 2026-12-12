@@ -24,6 +24,7 @@
 #include "common/translation.h"
 #include "engines/advancedDetector.h"
 
+#include "orlando/options.h"
 #include "orlando/orlando.h"
 
 namespace Orlando {
@@ -184,6 +185,7 @@ public:
 
 	bool hasFeature(MetaEngineFeature f) const override;
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
+	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const override;
 };
 
 bool OrlandoMetaEngine::hasFeature(MetaEngineFeature f) const {
@@ -192,12 +194,17 @@ bool OrlandoMetaEngine::hasFeature(MetaEngineFeature f) const {
 
 bool Orlando::OrlandoEngine::hasFeature(EngineFeature f) const {
 	return (f == kSupportsReturnToLauncher ||
-			f == kSupportsSubtitleOptions);
+			f == kSupportsSubtitleOptions ||
+			f == kSupportsChangingOptionsDuringRuntime);
 }
 
 Common::Error OrlandoMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
 	*engine = new Orlando::OrlandoEngine(syst, desc);
 	return Common::kNoError;
+}
+
+GUI::OptionsContainerWidget *OrlandoMetaEngine::buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const {
+	return new OrlandoOptionsWidget(boss, name, target);
 }
 
 } // End of namespace Orlando

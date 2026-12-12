@@ -42,6 +42,9 @@ namespace Orlando {
 
 namespace {
 
+// Original FUN_0040c8e0 advances each wrapped line by 0x18 pixels.
+static const int kTextLineHeight = 24;
+
 /**
  * Wraps a line of text using the engine font. The Russian releases use
  * one byte per glyph instead of UTF-8, so their text is converted to raw
@@ -254,9 +257,8 @@ void GraphicsManager::drawTextWrapped(const Common::String &text, const Common::
 	}
 
 	Common::Array<Common::String> lines = wrapText(_vm, font, text, width);
-	const int lineHeight = font->getFontHeight();
 	for (uint i = 0; i < lines.size(); i++)
-		drawText(lines[i], Common::Point(pos.x, pos.y + i * lineHeight), width, color, align);
+		drawText(lines[i], Common::Point(pos.x, pos.y + i * kTextLineHeight), width, color, align);
 }
 
 void GraphicsManager::drawTextBottom(const Common::String &text, int centerX, int bottomY, int width, const TextColor &color, Graphics::TextAlign align) {
@@ -265,10 +267,9 @@ void GraphicsManager::drawTextBottom(const Common::String &text, int centerX, in
 		return;
 
 	Common::Array<Common::String> lines = wrapText(_vm, font, text, width);
-	const int lineHeight = font->getFontHeight();
-	const int top = bottomY - lines.size() * lineHeight;
+	const int top = bottomY - lines.size() * kTextLineHeight;
 	for (uint i = 0; i < lines.size(); i++)
-		drawText(lines[i], Common::Point(centerX - width / 2, top + i * lineHeight), width, color, align);
+		drawText(lines[i], Common::Point(centerX - width / 2, top + i * kTextLineHeight), width, color, align);
 }
 
 void GraphicsManager::drawShadowRect(const Common::Rect &rect, float shadow, int bevel) {

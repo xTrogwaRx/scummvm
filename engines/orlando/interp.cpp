@@ -383,7 +383,9 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 
 	Common::String person = cmd.args[1];
 	int id = toInt(cmd.args[2]);
-	int color = cmd.args.size() > 3 ? toInt(cmd.args[3]) : 0;
+	// The third TALK argument selects the speaker/position, not a color.
+	// Original TALK uses the last [kolor_liter] pair for spoken subtitles.
+	const int color = 2;
 	bool wait = waitUntilComplete(cmd);
 
 	Dialog *dialog = _vm->getScene()->getDialog(id);
@@ -403,10 +405,10 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 
 			if (person == "LEFT") {
 				pos = Common::Point(0, 140);
-				align = Graphics::kTextAlignLeft;
+				align = Graphics::kTextAlignCenter;
 			} else if (person == "RIGHT") {
 				pos = Common::Point(640 - width, 140);
-				align = Graphics::kTextAlignLeft;
+				align = Graphics::kTextAlignCenter;
 			} else if (person == "POS") {
 				pos = Common::Point((640 - width) / 2, 140);
 			} else {

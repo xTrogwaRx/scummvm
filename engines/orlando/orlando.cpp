@@ -150,6 +150,11 @@ bool OrlandoEngine::newGame() {
 		_vars[id] = varlist.readInt();
 	}
 
+	// VARIABLE.ALL ships with the easy-version flag set. The original
+	// overrides it for normal new games, so dialogue availability differs
+	// between the two modes.
+	_vars["LIGHTVER"] = ConfMan.getBool("easy") ? 1 : 0;
+
 	_jack = new Jack(this);
 	if (!_jack->initialize())
 		return false;

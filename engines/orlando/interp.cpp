@@ -461,6 +461,24 @@ bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {
 	}
 
 	if (!_macro->isWaiting()) {
+		int enabledCount = 0;
+		int enabledOption = -1;
+		for (int i = 0; i < dialog->getOptionCount(); i++) {
+			if (dialog->getOption(i).enabled) {
+				enabledCount++;
+				enabledOption = i;
+			}
+		}
+
+		// The original does not show a menu for a dialog that has only one
+		// available answer: it selects and speaks that answer immediately.
+		if (enabledCount == 1) {
+			dialog->setAnswer(enabledOption);
+			dialog->talkOption(_vm, enabledOption);
+			_macro->setWaiting(true);
+			return false;
+		}
+
 		_vm->getScene()->showDialog(dialog);
 		_macro->setWaiting(true);
 		return false;

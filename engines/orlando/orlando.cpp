@@ -29,6 +29,7 @@
 #include "common/error.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "graphics/framelimiter.h"
 
 #include "orlando/orlando.h"
 #include "orlando/debugger.h"
@@ -95,8 +96,10 @@ Common::Error OrlandoEngine::run() {
 	setDebugger(new Debugger(this));
 	gotoScene(new MainMenu(this));
 
+	Graphics::FrameLimiter frameLimiter(_system, 60);
 	Common::Event event;
 	while (!shouldQuit()) {
+		frameLimiter.startFrame();
 		if (_newScene != nullptr) {
 			delete _scene;
 			_scene = _newScene;
@@ -123,8 +126,8 @@ Common::Error OrlandoEngine::run() {
 			return Common::kUnknownError;
 
 		getDebugger()->onFrame();
+		frameLimiter.delayBeforeSwap();
 		_graphics->updateScreen();
-		_system->delayMillis(10);
 	}
 
 	return Common::kNoError;

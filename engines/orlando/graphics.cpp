@@ -40,6 +40,42 @@
 
 namespace Orlando {
 
+namespace {
+
+/**
+ * Wraps a line of text using the engine font. The Russian releases use
+ * one byte per glyph instead of UTF-8, so their text is converted to raw
+ * font indices for measurement and back to bytes for drawing.
+ */
+Common::Array<Common::String> wrapText(OrlandoEngine *vm, Graphics::Font *font, const Common::String &text, int width) {
+	Common::Array<Common::String> lines;
+	if (font == nullptr)
+		return lines;
+
+	if (!vm->isVersionRU()) {
+		font->wordWrapText(text, width, lines);
+		return lines;
+	}
+
+	Common::U32String raw;
+	for (uint i = 0; i < text.size(); i++)
+		raw += (Common::U32String::value_type)(byte)text[i];
+
+	Common::Array<Common::U32String> rawLines;
+	font->wordWrapText(raw, width, rawLines);
+
+	for (uint i = 0; i < rawLines.size(); i++) {
+		Common::String line;
+		for (uint j = 0; j < rawLines[i].size(); j++)
+			line += (char)(byte)rawLines[i][j];
+		lines.push_back(line);
+	}
+
+	return lines;
+}
+
+} // End of anonymous namespace
+
 const Graphics::PixelFormat GraphicsManager::kScreenFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 
 GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _brightnessBuffer(nullptr), _uiBuffer(nullptr), _brightnessValue(1.0f), _uiActive(false) {
@@ -212,13 +248,12 @@ void GraphicsManager::drawText(const Common::String &text, const Common::Point &
 
 void GraphicsManager::drawTextWrapped(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
 	Graphics::Font *font = _vm->getResourceManager()->getFont();
-	if (_vm->isVersionRU() || font == nullptr) {
+	if (font == nullptr) {
 		drawText(text, pos, width, color, align);
 		return;
 	}
 
-	Common::Array<Common::String> lines;
-	font->wordWrapText(text, width, lines);
+	Common::Array<Common::String> lines = wrapText(_vm, font, text, width);
 	const int lineHeight = font->getFontHeight();
 	for (uint i = 0; i < lines.size(); i++)
 		drawText(lines[i], Common::Point(pos.x, pos.y + i * lineHeight), width, color, align);
@@ -229,13 +264,7 @@ void GraphicsManager::drawTextBottom(const Common::String &text, int centerX, in
 	if (font == nullptr)
 		return;
 
-	if (_vm->isVersionRU()) {
-		drawText(text, Common::Point(centerX - width / 2, bottomY - font->getFontHeight()), width, color, align);
-		return;
-	}
-
-	Common::Array<Common::String> lines;
-	font->wordWrapText(text, width, lines);
+	Common::Array<Common::String> lines = wrapText(_vm, font, text, width);
 	const int lineHeight = font->getFontHeight();
 	const int top = bottomY - lines.size() * lineHeight;
 	for (uint i = 0; i < lines.size(); i++)

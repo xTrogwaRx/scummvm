@@ -128,6 +128,8 @@ Common::Error OrlandoEngine::run() {
 			}
 		}
 
+		_sound->update();
+
 		if (!_scene->run())
 			return Common::kUnknownError;
 

@@ -166,10 +166,15 @@ class ScriptInterpreter {
 	 */
 	bool cmdPOverE(const MacroCommand &cmd);
 	/**
-	 * EFFECT <id> <?> <left> <right>
+	 * EFFECT <id> <channel> <left> <right>
 	 * Plays a trackable sound effect.
 	 */
 	bool cmdEffect(const MacroCommand &cmd);
+	/**
+	 * EFFECTVOLUME <id> <left> <right>
+	 * Changes the volume of a trackable sound effect. A volume of 0 stops it.
+	 */
+	bool cmdEffectVolume(const MacroCommand &cmd);
 	/**
 	 * WAITWHILEEFFECT <id>
 	 * Waits while the sound effect <id> is still playing.
@@ -226,8 +231,8 @@ class ScriptInterpreter {
 	 */
 	bool cmdWalkEffect(const MacroCommand &cmd);
 	/**
-	 * MUSIC <id> <?> <?>
-	 * Plays a music track.
+	 * MUSIC <id> <fadeOut> <fadeIn>
+	 * Plays a music track. With no arguments, stops the current track.
 	 */
 	bool cmdMusic(const MacroCommand &cmd);
 	/**

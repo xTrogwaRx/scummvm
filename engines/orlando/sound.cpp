@@ -177,7 +177,7 @@ public:
 	}
 };
 
-SoundManager::SoundManager(OrlandoEngine *vm) : _vm(vm) {
+SoundManager::SoundManager(OrlandoEngine *vm) : _vm(vm), _musicFadeStep(0), _pendingFadeIn(0), _musicFade(kMusicFadeNone) {
 }
 
 Common::SeekableReadStream *SoundManager::makeHeaderless(Common::SeekableReadStream *stream, int headerSize, uint32 dataSize) const {
@@ -282,7 +282,7 @@ Audio::SoundHandle SoundManager::playFile(Common::SeekableReadStream *stream, Au
 	return handle;
 }
 
-void SoundManager::playMusic(const Common::String &filename) {
+void SoundManager::startMusic(const Common::String &filename, int fadeIn) {
 	ResourceManager *resources = _vm->getResourceManager();
 	const int kExt = 5;
 
@@ -304,7 +304,93 @@ void SoundManager::playMusic(const Common::String &filename) {
 		audio = resources->loadRawFile(file);
 	}
 
-	_vm->getSoundManager()->playFile(audio, Audio::Mixer::kMusicSoundType, true);
+	if (audio == nullptr) {
+		warning("SoundManager: Music file not found: %s", filename.c_str());
+		return;
+	}
+
+	const int initialVolume = (fadeIn > 0) ? 0 : Audio::Mixer::kMaxChannelVolume;
+	Audio::SoundHandle handle = playFile(audio, Audio::Mixer::kMusicSoundType, true, initialVolume);
+	if (!_vm->_mixer->isSoundHandleActive(handle))
+		return;
+
+	_currentMusic = filename;
+	_pendingMusic.clear();
+	_musicFadeStep = fadeIn;
+	_musicFade = (fadeIn > 0) ? kMusicFadeIn : kMusicFadeNone;
+}
+
+void SoundManager::playMusic(const Common::String &filename, int fadeOut, int fadeIn) {
+	if (filename.empty()) {
+		stopMusic();
+		return;
+	}
+
+	if (_currentMusic == filename && _vm->_mixer->isSoundHandleActive(_music))
+		return;
+
+	if (fadeOut > 0 && _vm->_mixer->isSoundHandleActive(_music)) {
+		_pendingMusic = filename;
+		_pendingFadeIn = fadeIn;
+		_musicFadeStep = fadeOut;
+		_musicFade = kMusicFadeOut;
+		return;
+	}
+
+	startMusic(filename, fadeIn);
+}
+
+void SoundManager::stopMusic() {
+	_vm->_mixer->stopHandle(_music);
+	_currentMusic.clear();
+	_pendingMusic.clear();
+	_musicFadeStep = 0;
+	_pendingFadeIn = 0;
+	_musicFade = kMusicFadeNone;
+}
+
+void SoundManager::update() {
+	if (_musicFade == kMusicFadeNone)
+		return;
+
+	if (!_vm->_mixer->isSoundHandleActive(_music)) {
+		_currentMusic.clear();
+		_musicFade = kMusicFadeNone;
+		return;
+	}
+
+	const int maxVolume = Audio::Mixer::kMaxChannelVolume;
+	int step = _musicFadeStep * maxVolume / 64;
+	if (step < 1)
+		step = 1;
+
+	const int currentVolume = _vm->_mixer->getChannelVolume(_music);
+
+	if (_musicFade == kMusicFadeOut) {
+		if (currentVolume <= step) {
+			_vm->_mixer->stopHandle(_music);
+			_currentMusic.clear();
+			_musicFade = kMusicFadeNone;
+
+			if (!_pendingMusic.empty()) {
+				const int fadeIn = _pendingFadeIn;
+				_pendingFadeIn = 0;
+				const Common::String next = _pendingMusic;
+				_pendingMusic.clear();
+				startMusic(next, fadeIn);
+			}
+		} else {
+			_vm->_mixer->setChannelVolume(_music, currentVolume - step);
+		}
+	} else {
+		if (currentVolume + step >= maxVolume)
+			_vm->_mixer->setChannelVolume(_music, maxVolume);
+		else
+			_vm->_mixer->setChannelVolume(_music, currentVolume + step);
+
+		if (currentVolume + step >= maxVolume)
+			_musicFade = kMusicFadeNone;
+	}
 }
 
 Common::String SoundManager::getSfx(const Common::String &filename) {

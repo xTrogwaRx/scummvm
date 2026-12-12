@@ -24,6 +24,7 @@
 #define ORLANDO_SOUND_H
 
 #include "audio/mixer.h"
+#include "common/str.h"
 
 namespace Audio {
 	class SeekableAudioStream;
@@ -41,8 +42,21 @@ class OrlandoEngine;
  * Handles decoding and playback of all game audio.
  */
 class SoundManager {
+	enum MusicFadeState {
+		kMusicFadeNone,
+		kMusicFadeOut,
+		kMusicFadeIn
+	};
+
 	OrlandoEngine *_vm;
 	Audio::SoundHandle _music;
+	Common::String _currentMusic;
+	Common::String _pendingMusic;
+	int _musicFadeStep;
+	int _pendingFadeIn;
+	MusicFadeState _musicFade;
+
+	void startMusic(const Common::String &filename, int fadeIn);
 
 	/**
 	 * Removes the header from a stream. Shortcut for substream since most decoders expect an audio stream to start with data.
@@ -90,8 +104,14 @@ public:
 	/**
 	 * Plays a music track. The location is determined based on the game version.
 	 * @param filename Source filename.
+	 * @param fadeOut Fade-out speed (0 = stop immediately).
+	 * @param fadeIn Fade-in speed (0 = start at full volume).
 	 */
-	void playMusic(const Common::String &filename);
+	void playMusic(const Common::String &filename, int fadeOut = 0, int fadeIn = 0);
+	/** Stops the current music track. */
+	void stopMusic();
+	/** Updates music fade-in/fade-out. Called once per frame. */
+	void update();
 	/**
 	 * Gets the filename of a sound effect based on the game version.
 	 * @param filename Source filename.

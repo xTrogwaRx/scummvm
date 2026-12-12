@@ -414,6 +414,27 @@ Audio::SoundHandle Scene::playSoundEffect(const Common::String &sound, int left,
 	return handle;
 }
 
+void Scene::setEffectVolume(const Common::String &sound, int volume) {
+	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
+	if (i == _effectHandles.end() || !_vm->_mixer->isSoundHandleActive(i->_value))
+		return;
+
+	if (volume <= 0) {
+		_vm->_mixer->stopHandle(i->_value);
+		return;
+	}
+
+	const int total = CLIP<int>(volume * 2, 0, 128);
+	const int channelVolume = CLIP<int>(total * Audio::Mixer::kMaxChannelVolume / 128, 0, Audio::Mixer::kMaxChannelVolume);
+	_vm->_mixer->setChannelVolume(i->_value, channelVolume);
+}
+
+void Scene::stopEffect(const Common::String &sound) {
+	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
+	if (i != _effectHandles.end() && _vm->_mixer->isSoundHandleActive(i->_value))
+		_vm->_mixer->stopHandle(i->_value);
+}
+
 bool Scene::isEffectPlaying(const Common::String &sound) {
 	Common::HashMap<Common::String, Audio::SoundHandle>::const_iterator i = _effectHandles.find(sound);
 	return i != _effectHandles.end() && _vm->_mixer->isSoundHandleActive(i->_value);

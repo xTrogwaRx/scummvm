@@ -136,6 +136,10 @@ public:
 	 * @return Handle for the effect, also stored by its original name.
 	 */
 	Audio::SoundHandle playSoundEffect(const Common::String &sound, int left, int right);
+	/** Changes the volume of an effect started with playSoundEffect(). */
+	void setEffectVolume(const Common::String &sound, int volume);
+	/** Stops an effect started with playSoundEffect(). */
+	void stopEffect(const Common::String &sound);
 	/** Checks whether an effect started with playSoundEffect() is still playing. */
 	bool isEffectPlaying(const Common::String &sound);
 	Graphics::Surface *loadSurface(const Common::String &filename, int bpp);

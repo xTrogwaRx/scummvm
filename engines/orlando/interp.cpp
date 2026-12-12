@@ -74,7 +74,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // ShowAnimaFrame
 	&ScriptInterpreter::cmdPOverE,
 	&ScriptInterpreter::cmdEffect,
-	&ScriptInterpreter::cmdUnknown, // EffectVolume
+	&ScriptInterpreter::cmdEffectVolume,
 	&ScriptInterpreter::cmdUnknown, // TalkRandom
 	&ScriptInterpreter::cmdUnknown, // Take
 	&ScriptInterpreter::cmdUnknown, // RunFilmP
@@ -536,11 +536,33 @@ bool ScriptInterpreter::cmdPOverE(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdEffect(const MacroCommand &cmd) {
-	Common::String effect = cmd.args[1];
-	int left = cmd.args.size() > 3 ? toInt(cmd.args[3]) : 64;
-	int right = cmd.args.size() > 4 ? toInt(cmd.args[4]) : 64;
+	if (cmd.args.size() < 2)
+		return true;
 
-	_vm->getScene()->playSoundEffect(effect, left, right);
+	Common::String effect = cmd.args[1];
+	// The original parser keeps the last numeric argument as the volume and
+	// ignores the preceding balance-like value. ScummVM has no equivalent of
+	// the original ten sound channels, so the sound is played once.
+	const int volume = cmd.args.size() > 4 ? toInt(cmd.args[4]) :
+		(cmd.args.size() > 3 ? toInt(cmd.args[3]) : 64);
+
+	_vm->getScene()->playSoundEffect(effect, volume, volume);
+	return true;
+}
+
+bool ScriptInterpreter::cmdEffectVolume(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+
+	Common::String effect = cmd.args[1];
+	// The original command uses the last numeric argument as the volume.
+	int volume = cmd.args.size() > 2 ? toInt(cmd.args[cmd.args.size() - 1]) : 0;
+
+	if (volume <= 0)
+		_vm->getScene()->stopEffect(effect);
+	else
+		_vm->getScene()->setEffectVolume(effect, volume);
+
 	return true;
 }
 
@@ -659,10 +681,16 @@ bool ScriptInterpreter::cmdWalkEffect(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdMusic(const MacroCommand &cmd) {
-	Common::String music = cmd.args[1];
-	// TODO: Extra arguments
+	if (cmd.args.size() < 2) {
+		_vm->getSoundManager()->stopMusic();
+		return true;
+	}
 
-	_vm->getSoundManager()->playMusic(music);
+	Common::String music = cmd.args[1];
+	const int fadeOut = cmd.args.size() > 2 ? toInt(cmd.args[2]) : 0;
+	const int fadeIn = cmd.args.size() > 3 ? toInt(cmd.args[3]) : 0;
+
+	_vm->getSoundManager()->playMusic(music, fadeOut, fadeIn);
 	return true;
 }
 

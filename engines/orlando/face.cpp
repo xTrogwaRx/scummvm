@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _animationStart(0), _blinkInterval(0), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _blinkFrames(0), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }
@@ -64,23 +64,43 @@ bool Face::load(TextParser &parser, Scene *scene) {
 	return true;
 }
 
-void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) const {
+void Face::startTalking(uint32 length) {
+	_talkCursor = 0;
+	_talkLength = length;
+	_blinkFrames = 0;
+}
+
+void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) {
+	(void)time;
 	if (_head != nullptr)
 		graphics->drawTransparent(*_head, pos);
 
+	// FUN_00413910 face renderer: DAT_0086324e is the dialogue cursor.
+	// Eyes blink every 100 cursor frames using DAT_005036c4.
+	static const byte kBlinkSequence[] = { 0, 1, 0, 1, 2 };
+	if (_talkCursor % 100 == 0)
+		_blinkFrames = ARRAYSIZE(kBlinkSequence);
+
 	if (_eyes[0] != nullptr) {
-		// Original DAT_005036c4 blink sequence: 0, 1, 0, 1, 2.
-		// The sequence runs for 25 frames every 150 (left) / 160 (right).
-		static const byte kBlinkSequence[] = { 0, 1, 0, 1, 2 };
-		const uint32 frame = (time - _animationStart) / 16;
-		const uint32 phase = _blinkInterval > 0 ? (frame % _blinkInterval) : 0;
-		const int eyeFrame = (_blinkInterval > 0 && phase < 25)
-			? kBlinkSequence[phase % ARRAYSIZE(kBlinkSequence)] : 0;
+		const int eyeFrame = _blinkFrames > 0
+			? kBlinkSequence[(ARRAYSIZE(kBlinkSequence) - _blinkFrames) % ARRAYSIZE(kBlinkSequence)] : 0;
 		graphics->drawTransparent(*_eyes[eyeFrame], pos + _eyesPos);
 	}
 
+	// DAT_005036cc is the original 10-step mouth sequence. The same dialogue
+	// cursor advances once per rendered face frame.
+	static const byte kMouthSequence[] = { 2, 0, 3, 4, 2, 1, 3, 4, 3, 1 };
+	int mouthFrame = 0;
+	if (_talkCursor < _talkLength)
+		mouthFrame = kMouthSequence[_talkCursor % ARRAYSIZE(kMouthSequence)] % ARRAYSIZE(_mouth);
+
 	if (_mouth[0] != nullptr)
-		graphics->drawTransparent(*_mouth[0], pos + _mouthPos);
+		graphics->drawTransparent(*_mouth[mouthFrame], pos + _mouthPos);
+
+	if (_blinkFrames > 0)
+		_blinkFrames--;
+	if (_talkCursor < _talkLength)
+		_talkCursor++;
 }
 
 } // End of namespace Orlando

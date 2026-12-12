@@ -440,12 +440,12 @@ void Scene::drawUI() {
 	graphics->beginUI();
 
 	if (_faceLeft != nullptr) {
-		graphics->dimRect(Common::Rect(2, kFaceY, kFaceSize, kFaceSize), 0.5f);
+		graphics->dimRect(Common::Rect(Common::Point(2, kFaceY), kFaceSize, kFaceSize), 0.5f);
 		_faceLeft->draw(graphics, Common::Point(2, kFaceY), time);
 	}
 	if (_faceRight != nullptr) {
 		const int faceX = kScreenWidth - kFaceSize - 2;
-		graphics->dimRect(Common::Rect(faceX, kFaceY, kFaceSize, kFaceSize), 0.5f);
+		graphics->dimRect(Common::Rect(Common::Point(faceX, kFaceY), kFaceSize, kFaceSize), 0.5f);
 		_faceRight->draw(graphics, Common::Point(faceX, kFaceY), time);
 	}
 

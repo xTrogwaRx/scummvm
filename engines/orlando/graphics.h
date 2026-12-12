@@ -97,6 +97,8 @@ public:
 	void endUI() { _uiActive = false; }
 	/** Clears the UI overlay before the scene draws it again. */
 	void clearUI();
+	/** Darkens a rectangular part of the scene buffer by blending it with black. */
+	void dimRect(const Common::Rect &rect, float alpha);
 	/**
 	 * Loads a raw bitmap (normally *.BM) into a surface. They are uncompressed
 	 * images composed of:

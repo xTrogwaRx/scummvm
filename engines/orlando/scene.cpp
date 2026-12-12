@@ -439,10 +439,15 @@ void Scene::drawUI() {
 	graphics->clearUI();
 	graphics->beginUI();
 
-	if (_faceLeft != nullptr)
+	if (_faceLeft != nullptr) {
+		graphics->dimRect(Common::Rect(2, kFaceY, kFaceSize, kFaceSize), 0.5f);
 		_faceLeft->draw(graphics, Common::Point(2, kFaceY), time);
-	if (_faceRight != nullptr)
-		_faceRight->draw(graphics, Common::Point(kScreenWidth - kFaceSize - 2, kFaceY), time);
+	}
+	if (_faceRight != nullptr) {
+		const int faceX = kScreenWidth - kFaceSize - 2;
+		graphics->dimRect(Common::Rect(faceX, kFaceY, kFaceSize, kFaceSize), 0.5f);
+		_faceRight->draw(graphics, Common::Point(faceX, kFaceY), time);
+	}
 
 	if (_talkVisible && !_talkText.empty()) {
 		const int width = (_talkWidth > 0) ? _talkWidth : 300;

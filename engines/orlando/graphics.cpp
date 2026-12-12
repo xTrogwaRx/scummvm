@@ -249,6 +249,21 @@ void GraphicsManager::drawText(const Common::String &text, const Common::Point &
 	}
 }
 
+void GraphicsManager::dimRect(const Common::Rect &rect, float alpha) {
+	const int left = MAX<int>(0, rect.left);
+	const int top = MAX<int>(0, rect.top);
+	const int right = MIN<int>(kScreenWidth, rect.right);
+	const int bottom = MIN<int>(kScreenHeight, rect.bottom);
+	const float scale = CLIP<float>(1.0f - alpha, 0.0f, 1.0f);
+
+	for (int y = top; y < bottom; y++) {
+		for (int x = left; x < right; x++) {
+			uint16 *pixel = (uint16 *)_screenBuffer->getBasePtr(x, y);
+			*pixel = colorAlpha(*pixel, scale);
+		}
+	}
+}
+
 void GraphicsManager::drawTextWrapped(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
 	Graphics::Font *font = _vm->getResourceManager()->getFont();
 	if (font == nullptr) {

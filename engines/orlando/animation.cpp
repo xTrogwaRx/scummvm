@@ -140,8 +140,12 @@ void Animation::play(bool reverse, int delay, PlayMode mode, int rec, uint32 tim
 }
 
 void Animation::nextFrame(uint32 time, const Element *element) {
-	if (_playing && time >= _time + _delay) {
-		_time += _delay;
+	const int kMaxCatchUpSteps = 3;
+	const uint32 delay = _delay ? _delay : 1;
+	int steps = 0;
+
+	while (_playing && time >= _time + delay && steps < kMaxCatchUpSteps) {
+		_time += delay;
 		if (_flx) {
 			_playing = _flx->nextFrame(_loop);
 		} else {
@@ -161,7 +165,11 @@ void Animation::nextFrame(uint32 time, const Element *element) {
 			}
 		}
 		element->draw();
+		steps++;
 	}
+
+	if (_playing && time >= _time + delay)
+		_time = (time > delay) ? time - delay : 0;
 }
 
 const AFrame *Animation::getFrame() const {

@@ -84,15 +84,23 @@ void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
 }
 
 void Insertion::nextFrame(uint32 time, Person *person) {
-	if (_playing && time >= _time + person->getDelay()) {
-		_time += person->getDelay();
+	const int kMaxCatchUpSteps = 3;
+	const uint32 delay = person->getDelay() ? person->getDelay() : 1;
+	int steps = 0;
+
+	while (_playing && time >= _time + delay && steps < kMaxCatchUpSteps) {
+		_time += delay;
 		_curFrame++;
 		if (_curFrame >= _frames.size()) {
 			_playing = false;
 			_curFrame = _frames.size() - 1;
 		}
 		person->draw(_frames[_curFrame], _flipped);
+		steps++;
 	}
+
+	if (_playing && time >= _time + delay)
+		_time = (time > delay) ? time - delay : 0;
 }
 
 } // End of namespace Orlando

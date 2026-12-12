@@ -101,8 +101,12 @@ void Person::setData(uint32 delay, float scale, int perspective, int walk) {
 }
 
 void Person::update(uint32 time, Scene *scene) {
-	if (isWalking() && time >= _time + _delay) {
-		_time += _delay;
+	const int kMaxCatchUpSteps = 3;
+	const uint32 delay = _delay ? _delay : 1;
+	int steps = 0;
+
+	while (isWalking() && time >= _time + delay && steps < kMaxCatchUpSteps) {
+		_time += delay;
 		_curFrame = wrap(_curFrame + _dirWalk, 0, (int)_framesWalk[_dir].size());
 
 		for (Common::Array<WalkEffect>::const_iterator i = _walkEffects.begin(); i != _walkEffects.end(); ++i) {
@@ -117,7 +121,15 @@ void Person::update(uint32 time, Scene *scene) {
 		} else {
 			draw(_framesWalk[_dir][_curFrame], _flipped);
 		}
+		steps++;
 	}
+
+	// If we are still behind after the catch-up limit, drop the remaining
+	// backlog. Those frames would be skipped anyway, and keeping the backlog
+	// would make the animation play in slow motion after a long stall.
+	if (isWalking() && time >= _time + delay)
+		_time = (time > delay) ? time - delay : 0;
+
 	if (_ins != nullptr) {
 		_ins->nextFrame(time, this);
 	}

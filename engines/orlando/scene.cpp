@@ -54,7 +54,8 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 	}
 }
 
-Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f) {
+Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
+	_faceLeft(nullptr), _faceRight(nullptr), _talkColor(0), _talkWidth(0), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -379,6 +380,52 @@ Person *Scene::getPerson(const Common::String &id) {
 	return _persons.getValOrDefault(id, nullptr);
 }
 
+void Scene::showFace(const Common::String &id, char side) {
+	Face *face = getFace(id);
+	if (face == nullptr) {
+		warning("Scene: Face %s not found", id.c_str());
+		return;
+	}
+
+	if (side == 'L')
+		_faceLeft = face;
+	else if (side == 'R')
+		_faceRight = face;
+}
+
+void Scene::hideFace(char side) {
+	if (side == 'L')
+		_faceLeft = nullptr;
+	else if (side == 'R')
+		_faceRight = nullptr;
+}
+
+void Scene::setTalkText(const Common::String &text, int color, int width) {
+	_talkText = text;
+	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
+	_talkWidth = width;
+	_talkVisible = true;
+}
+
+void Scene::drawUI() {
+	const int kScreenWidth = 640;
+	const int kFaceSize = 132;
+	const int kFaceY = 2;
+	const uint32 time = _vm->getTotalPlayTime();
+
+	if (_faceLeft != nullptr)
+		_faceLeft->draw(_vm->getGraphicsManager(), Common::Point(2, kFaceY), time);
+	if (_faceRight != nullptr)
+		_faceRight->draw(_vm->getGraphicsManager(), Common::Point(kScreenWidth - kFaceSize - 2, kFaceY), time);
+
+	if (!_talkVisible || _talkText.empty())
+		return;
+
+	const int width = (_talkWidth > 0) ? _talkWidth : 300;
+	_vm->getGraphicsManager()->drawText(_talkText, Common::Point((kScreenWidth - width) / 2, 420),
+		width, _textColors[_talkColor], Graphics::kTextAlignCenter);
+}
+
 Common::File *Scene::loadFile(const Common::String &filename, bool optional) {
 	Common::File *file = nullptr;
 	if (_pak->hasFile(Common::Path(filename))) {
@@ -668,6 +715,8 @@ bool Scene::run() {
 	for (Common::Array<Window*>::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
 		(*i)->drawTo(graphics);
 	}
+
+	drawUI();
 
 	return true;
 }

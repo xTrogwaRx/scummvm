@@ -151,6 +151,16 @@ class ScriptInterpreter {
 	 */
 	bool cmdWalkToDir(const MacroCommand &cmd);
 	/**
+	 * SHOWFACE <id> <L|R>
+	 * Shows a conversation portrait on the left or right side.
+	 */
+	bool cmdShowFace(const MacroCommand &cmd);
+	/**
+	 * HIDEFACE <L|R>
+	 * Hides the conversation portrait on the left or right side.
+	 */
+	bool cmdHideFace(const MacroCommand &cmd);
+	/**
 	 * LET <var> <value>
 	 * Assigns <value> to <var>.
 	 */

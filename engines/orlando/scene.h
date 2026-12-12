@@ -82,6 +82,13 @@ protected:
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
 
+	Face *_faceLeft;
+	Face *_faceRight;
+	Common::String _talkText;
+	int _talkColor;
+	int _talkWidth;
+	bool _talkVisible;
+
 	static const int kEffectChannelCount = 21;
 	struct EffectChannel {
 		Audio::SoundHandle handle;
@@ -96,6 +103,8 @@ protected:
 	void startEffect(const Common::String &sound, int channel, int volume);
 	void stopEffectChannel(int channel);
 
+	/** Draws dialog faces and the current talk text. */
+	void drawUI();
 	/** Loads configurations and graphics. */
 	bool loadCcg();
 	/** Loads dialogs. */
@@ -130,6 +139,10 @@ public:
 	Element *getElement(const Common::String &id) { return _elements.getValOrDefault(id, nullptr); }
 	Dialog *getDialog(int id) { return _dialogs.getValOrDefault(id, nullptr); }
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
+	void showFace(const Common::String &id, char side);
+	void hideFace(char side);
+	void setTalkText(const Common::String &text, int color, int width);
+	void clearTalkText() { _talkVisible = false; }
 	Person *getPerson(const Common::String &id);
 	Area *getArea(const Common::String &id) { return _areas.getValOrDefault(id, nullptr); }
 	Insertion *getInsertion(const Common::String &id) { return _insertions.getValOrDefault(id, nullptr); }

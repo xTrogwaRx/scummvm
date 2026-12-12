@@ -67,8 +67,8 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdPUnderP,
 	&ScriptInterpreter::cmdPUnderE,
 	&ScriptInterpreter::cmdWalkToDir,
-	&ScriptInterpreter::cmdUnknown, // ShowFace
-	&ScriptInterpreter::cmdUnknown, // HideFace
+	&ScriptInterpreter::cmdShowFace,
+	&ScriptInterpreter::cmdHideFace,
 	&ScriptInterpreter::cmdLet,
 	&ScriptInterpreter::cmdIf,
 	&ScriptInterpreter::cmdUnknown, // ShowAnimaFrame
@@ -378,15 +378,26 @@ bool ScriptInterpreter::cmdHide(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+
 	Common::String person = cmd.args[1];
 	int id = toInt(cmd.args[2]);
-	// TODO: Show text
-	int color = toInt(cmd.args[3]);
+	int color = cmd.args.size() > 3 ? toInt(cmd.args[3]) : 0;
 	bool wait = waitUntilComplete(cmd);
 
 	Dialog *dialog = _vm->getScene()->getDialog(id);
+	if (dialog == nullptr) {
+		warning("ScriptInterpreter: Dialog %d not found", id);
+		return true;
+	}
+
 	if (!_macro->isWaiting()) {
 		dialog->talk(_vm);
+		if (dialog->getOptionCount() > 0) {
+			const DialogOption &option = dialog->getOption(0);
+			_vm->getScene()->setTalkText(option.text, color, option.width);
+		}
 		_macro->setWaiting(wait);
 		return !wait;
 	} else {
@@ -397,6 +408,7 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 		if (dialog->isTalking(_vm)) {
 			return false;
 		} else {
+			_vm->getScene()->clearTalkText();
 			_macro->setWaiting(false);
 			return true;
 		}
@@ -459,6 +471,22 @@ bool ScriptInterpreter::cmdGoToScene(const MacroCommand &cmd) {
 	}
 
 	_vm->gotoScene(new Scene(_vm, scene));
+	return true;
+}
+
+bool ScriptInterpreter::cmdShowFace(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+
+	_vm->getScene()->showFace(cmd.args[1], cmd.args[2].firstChar());
+	return true;
+}
+
+bool ScriptInterpreter::cmdHideFace(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+
+	_vm->getScene()->hideFace(cmd.args[1].firstChar());
 	return true;
 }
 

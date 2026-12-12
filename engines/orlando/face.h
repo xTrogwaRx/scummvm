@@ -34,6 +34,7 @@ namespace Orlando {
 
 class TextParser;
 class Scene;
+class GraphicsManager;
 
 /**
  * Represents a conversation portrait.
@@ -50,6 +51,7 @@ public:
 	Face(const Common::String &id);
 	~Face();
 	bool load(TextParser &parser, Scene *scene);
+	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) const;
 };
 
 } // End of namespace Orlando

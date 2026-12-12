@@ -64,4 +64,15 @@ bool Face::load(TextParser &parser, Scene *scene) {
 	return true;
 }
 
+void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) const {
+	if (_head != nullptr)
+		graphics->drawTransparent(*_head, pos);
+
+	if (_eyes[0] != nullptr)
+		graphics->drawTransparent(*_eyes[(time / 400) % ARRAYSIZE(_eyes)], pos + _eyesPos);
+
+	if (_mouth[0] != nullptr)
+		graphics->drawTransparent(*_mouth[(time / 100) % ARRAYSIZE(_mouth)], pos + _mouthPos);
+}
+
 } // End of namespace Orlando

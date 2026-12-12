@@ -52,6 +52,8 @@ public:
 	Dialog(int id);
 	int getAnswer() const { return _answer; }
 	void setOption(int option, bool enabled) { _options[option].enabled = enabled; }
+	int getOptionCount() const { return _options.size(); }
+	const DialogOption &getOption(int option) const { return _options[option]; }
 
 	void load(TextParser &parser, bool multiple);
 	void talk(OrlandoEngine *vm);

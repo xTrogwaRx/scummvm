@@ -84,6 +84,7 @@ protected:
 
 	Face *_faceLeft;
 	Face *_faceRight;
+	Dialog *_activeDialog;
 	Common::String _talkText;
 	int _talkColor;
 	uint16 _talkFaceFill;
@@ -145,6 +146,9 @@ public:
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
 	void showFace(const Common::String &id, char side);
 	void hideFace(char side);
+	void showDialog(Dialog *dialog);
+	void hideDialog() { _activeDialog = nullptr; }
+	bool isDialogActive() const { return _activeDialog != nullptr; }
 	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, uint16 faceFill = 0);
 	uint16 getFaceTextColor(char side) const;
 	void clearTalkText() { _talkVisible = false; }

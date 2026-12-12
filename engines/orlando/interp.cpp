@@ -450,27 +450,36 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {
-	Common::String person = cmd.args[1];
-	int id = toInt(cmd.args[2]);
-	// TODO: Show text
+	if (cmd.args.size() < 3)
+		return true;
 
+	int id = toInt(cmd.args[2]);
 	Dialog *dialog = _vm->getScene()->getDialog(id);
+	if (dialog == nullptr) {
+		warning("ScriptInterpreter: Dialog %d not found", id);
+		return true;
+	}
+
 	if (!_macro->isWaiting()) {
-		dialog->talk(_vm);
+		_vm->getScene()->showDialog(dialog);
 		_macro->setWaiting(true);
 		return false;
-	} else {
-		// Skip dialog
-		if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
-			dialog->skip(_vm);
-		}
-		if (dialog->isTalking(_vm)) {
-			return false;
-		} else {
-			_macro->setWaiting(false);
-			return true;
-		}
 	}
+
+	if (_vm->getScene()->isDialogActive())
+		return false;
+
+	if (!dialog->hasAnswer())
+		return false;
+
+	if (dialog->isTalking(_vm)) {
+		if (_vm->getMouse()->getLeftButton() == kButtonReleased)
+			dialog->skip(_vm);
+		return false;
+	}
+
+	_macro->setWaiting(false);
+	return true;
 }
 
 bool ScriptInterpreter::cmdActiveMacro(const MacroCommand &cmd) {

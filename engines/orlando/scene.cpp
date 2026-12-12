@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -414,6 +414,12 @@ void Scene::hideFace(char side) {
 		_faceRight = nullptr;
 }
 
+void Scene::showDialog(Dialog *dialog) {
+	_activeDialog = dialog;
+	if (dialog != nullptr)
+		dialog->setAnswer(-1);
+}
+
 uint16 Scene::getFaceTextColor(char side) const {
 	const Face *face = (side == 'L') ? _faceLeft : _faceRight;
 	return face != nullptr ? face->getTextColor() : 0;
@@ -437,6 +443,7 @@ void Scene::setTalkText(const Common::String &text, int color, int width, const 
 
 void Scene::drawUI() {
 	const int kScreenWidth = 640;
+	const int kScreenHeight = 480;
 	const int kFaceSize = 132;
 	const int kFaceY = 2;
 	const uint32 time = _vm->getTotalPlayTime();
@@ -465,6 +472,23 @@ void Scene::drawUI() {
 			graphics->drawTextBottom(_talkText, _talkPos.x, _talkPos.y, width, color, _talkAlign);
 		else
 			graphics->drawTextWrapped(_talkText, _talkPos, width, color, _talkAlign);
+	}
+
+	if (_activeDialog != nullptr) {
+		int count = 0;
+		for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
+			if (_activeDialog->getOption(i).enabled)
+				count++;
+		}
+
+		int y = kScreenHeight - 10 - count * 24;
+		for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
+			const DialogOption &option = _activeDialog->getOption(i);
+			if (!option.enabled)
+				continue;
+			graphics->drawText(option.text, Common::Point(6, y), kScreenWidth - 12, _textColors[0], Graphics::kTextAlignLeft);
+			y += 24;
+		}
 	}
 
 	graphics->endUI();
@@ -709,7 +733,30 @@ bool Scene::run() {
 	if (_vm->getJack()) {
 		_vm->getJack()->update(time, this);
 
-		if (!locked) {
+		if (_activeDialog != nullptr) {
+			if (!locked && _vm->getMouse()->getLeftButton() == kButtonReleased) {
+				const Common::Point mousePos = _vm->getMouse()->getPosition();
+				int count = 0;
+				for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
+					if (_activeDialog->getOption(i).enabled)
+						count++;
+				}
+
+				int y = 480 - 10 - count * 24;
+				for (int i = 0; i < _activeDialog->getOptionCount(); i++) {
+					if (!_activeDialog->getOption(i).enabled)
+						continue;
+					if (mousePos.y >= y && mousePos.y < y + 24) {
+						_activeDialog->setAnswer(i);
+						_activeDialog->talkOption(_vm, i);
+						_activeDialog = nullptr;
+						clearTalkText();
+						break;
+					}
+					y += 24;
+				}
+			}
+		} else if (!locked) {
 			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
 				bool clicked = false;
 				Common::Point mousePos = _vm->getMouse()->getPosition();

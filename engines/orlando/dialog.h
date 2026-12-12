@@ -47,16 +47,20 @@ class Dialog {
 	Common::Array<DialogOption> _options;
 	Audio::SoundHandle _handle;
 	int _answer;
+	bool _answerSet;
 
 public:
 	Dialog(int id);
 	int getAnswer() const { return _answer; }
+	bool hasAnswer() const { return _answerSet; }
+	void setAnswer(int answer) { _answer = answer; _answerSet = answer >= 0; }
 	void setOption(int option, bool enabled) { _options[option].enabled = enabled; }
 	int getOptionCount() const { return _options.size(); }
 	const DialogOption &getOption(int option) const { return _options[option]; }
 
 	void load(TextParser &parser, bool multiple);
 	void talk(OrlandoEngine *vm);
+	void talkOption(OrlandoEngine *vm, int option);
 	void skip(OrlandoEngine *vm);
 	bool isTalking(OrlandoEngine *vm) const;
 };

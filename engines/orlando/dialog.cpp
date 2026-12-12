@@ -32,7 +32,7 @@
 
 namespace Orlando {
 
-Dialog::Dialog(int id) : _id(id), _answer(0) {
+Dialog::Dialog(int id) : _id(id), _answer(0), _answerSet(false) {
 }
 
 void Dialog::load(TextParser &parser, bool multiple) {
@@ -52,7 +52,14 @@ void Dialog::load(TextParser &parser, bool multiple) {
 }
 
 void Dialog::talk(OrlandoEngine *vm) {
-	const DialogOption &dialog = _options.front();
+	talkOption(vm, 0);
+}
+
+void Dialog::talkOption(OrlandoEngine *vm, int option) {
+	if (option < 0 || option >= (int)_options.size())
+		return;
+
+	const DialogOption &dialog = _options[option];
 	Common::File *file = vm->getScene()->loadFile(vm->getSoundManager()->getSpeech(dialog.sound));
 	_handle = vm->getSoundManager()->playFile(file, Audio::Mixer::kSpeechSoundType);
 }

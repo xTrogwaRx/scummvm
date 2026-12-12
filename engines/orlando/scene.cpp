@@ -415,20 +415,25 @@ void Scene::drawUI() {
 	const int kFaceSize = 132;
 	const int kFaceY = 2;
 	const uint32 time = _vm->getTotalPlayTime();
+	GraphicsManager *graphics = _vm->getGraphicsManager();
+
+	graphics->clearUI();
+	graphics->beginUI();
 
 	if (_faceLeft != nullptr)
-		_faceLeft->draw(_vm->getGraphicsManager(), Common::Point(2, kFaceY), time);
+		_faceLeft->draw(graphics, Common::Point(2, kFaceY), time);
 	if (_faceRight != nullptr)
-		_faceRight->draw(_vm->getGraphicsManager(), Common::Point(kScreenWidth - kFaceSize - 2, kFaceY), time);
+		_faceRight->draw(graphics, Common::Point(kScreenWidth - kFaceSize - 2, kFaceY), time);
 
-	if (!_talkVisible || _talkText.empty())
-		return;
+	if (_talkVisible && !_talkText.empty()) {
+		const int width = (_talkWidth > 0) ? _talkWidth : 300;
+		if (_talkBottom)
+			graphics->drawTextBottom(_talkText, _talkPos.x, _talkPos.y, width, _textColors[_talkColor], _talkAlign);
+		else
+			graphics->drawTextWrapped(_talkText, _talkPos, width, _textColors[_talkColor], _talkAlign);
+	}
 
-	const int width = (_talkWidth > 0) ? _talkWidth : 300;
-	if (_talkBottom)
-		_vm->getGraphicsManager()->drawTextBottom(_talkText, _talkPos.x, _talkPos.y, width, _textColors[_talkColor], _talkAlign);
-	else
-		_vm->getGraphicsManager()->drawTextWrapped(_talkText, _talkPos, width, _textColors[_talkColor], _talkAlign);
+	graphics->endUI();
 }
 
 Common::File *Scene::loadFile(const Common::String &filename, bool optional) {

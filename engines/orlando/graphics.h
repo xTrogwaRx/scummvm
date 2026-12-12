@@ -63,7 +63,9 @@ class GraphicsManager {
 	OrlandoEngine *_vm;
 	Graphics::ManagedSurface *_screenBuffer;
 	Graphics::ManagedSurface *_brightnessBuffer;
+	Graphics::ManagedSurface *_uiBuffer;
 	float _brightnessValue;
+	bool _uiActive;
 	uint16 _brightnessLut[65536];
 
 	/** Alpha-blends a color. */
@@ -89,6 +91,12 @@ public:
 	 * Refreshes the screen contents with our buffer surface.
 	 */
 	void updateScreen();
+	/** Starts drawing text and faces into the unlit UI overlay. */
+	void beginUI() { _uiActive = true; }
+	/** Finishes drawing the UI overlay. */
+	void endUI() { _uiActive = false; }
+	/** Clears the UI overlay before the scene draws it again. */
+	void clearUI();
 	/**
 	 * Loads a raw bitmap (normally *.BM) into a surface. They are uncompressed
 	 * images composed of:

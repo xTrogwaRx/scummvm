@@ -42,12 +42,18 @@ namespace Orlando {
 
 const Graphics::PixelFormat GraphicsManager::kScreenFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 
-GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _brightnessBuffer(nullptr), _brightnessValue(1.0f) {
+GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _brightnessBuffer(nullptr), _uiBuffer(nullptr), _brightnessValue(1.0f), _uiActive(false) {
 }
 
 GraphicsManager::~GraphicsManager() {
+	delete _uiBuffer;
 	delete _brightnessBuffer;
 	delete _screenBuffer;
+}
+
+void GraphicsManager::clearUI() {
+	if (_uiBuffer != nullptr)
+		_uiBuffer->fillRect(Common::Rect(kScreenWidth, kScreenHeight), 0xf81f);
 }
 
 bool GraphicsManager::setupScreen() {
@@ -58,6 +64,8 @@ bool GraphicsManager::setupScreen() {
 
 	_screenBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
 	_brightnessBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
+	_uiBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
+	clearUI();
 	return true;
 }
 
@@ -109,11 +117,14 @@ void GraphicsManager::updateScreen() {
 			}
 		}
 
-		system->copyRectToScreen(dst, _brightnessBuffer->pitch, 0, 0, kScreenWidth, kScreenHeight);
 	} else {
-		system->copyRectToScreen(_screenBuffer->getPixels(), _screenBuffer->pitch, 0, 0, _screenBuffer->w, _screenBuffer->h);
+		_brightnessBuffer->blitFrom(*_screenBuffer);
 	}
 
+	if (_uiBuffer != nullptr)
+		_brightnessBuffer->transBlitFrom(*_uiBuffer, 0xf81f);
+
+	system->copyRectToScreen(_brightnessBuffer->getPixels(), _brightnessBuffer->pitch, 0, 0, kScreenWidth, kScreenHeight);
 	system->updateScreen();
 }
 
@@ -178,11 +189,13 @@ void GraphicsManager::drawTransparent(const Graphics::Surface &surface, const Co
 		srcRect.right /= scale;
 		srcRect.bottom /= scale;
 	}
-	_screenBuffer->transBlitFrom(surface, srcRect, destRect, 0, flipped);
+	Graphics::ManagedSurface *dst = _uiActive && _uiBuffer != nullptr ? _uiBuffer : _screenBuffer;
+	dst->transBlitFrom(surface, srcRect, destRect, 0, flipped);
 }
 
 void GraphicsManager::drawText(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
 	Graphics::Font *font = _vm->getResourceManager()->getFont();
+	Graphics::ManagedSurface *dst = _uiActive && _uiBuffer != nullptr ? _uiBuffer : _screenBuffer;
 
 	if (_vm->isVersionRU()) {
 		// The Russian releases store text in a keyboard-layout/Cyrillic
@@ -191,9 +204,9 @@ void GraphicsManager::drawText(const Common::String &text, const Common::Point &
 		Common::U32String raw;
 		for (uint i = 0; i < text.size(); i++)
 			raw += (Common::U32String::value_type)(byte)text[i];
-		font->drawString(_screenBuffer, raw, pos.x, pos.y, width, color.toUint(), align);
+		font->drawString(dst, raw, pos.x, pos.y, width, color.toUint(), align);
 	} else {
-		font->drawString(_screenBuffer, text, pos.x, pos.y, width, color.toUint(), align);
+		font->drawString(dst, text, pos.x, pos.y, width, color.toUint(), align);
 	}
 }
 

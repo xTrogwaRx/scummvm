@@ -396,7 +396,7 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 		dialog->talk(_vm);
 		if (dialog->getOptionCount() > 0) {
 			const DialogOption &option = dialog->getOption(0);
-			_vm->getScene()->setTalkText(option.text, color, option.width);
+			_vm->getScene()->setTalkText(option.text, color, option.width, person.firstChar());
 		}
 		_macro->setWaiting(wait);
 		return !wait;

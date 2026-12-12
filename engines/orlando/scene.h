@@ -87,6 +87,7 @@ protected:
 	Common::String _talkText;
 	int _talkColor;
 	int _talkWidth;
+	char _talkSide;
 	bool _talkVisible;
 
 	static const int kEffectChannelCount = 21;
@@ -141,7 +142,7 @@ public:
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
 	void showFace(const Common::String &id, char side);
 	void hideFace(char side);
-	void setTalkText(const Common::String &text, int color, int width);
+	void setTalkText(const Common::String &text, int color, int width, char side = 'L');
 	void clearTalkText() { _talkVisible = false; }
 	Person *getPerson(const Common::String &id);
 	Area *getArea(const Common::String &id) { return _areas.getValOrDefault(id, nullptr); }

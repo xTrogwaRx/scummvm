@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _talkColor(0), _talkWidth(0), _talkVisible(false) {
+	_faceLeft(nullptr), _faceRight(nullptr), _talkColor(0), _talkWidth(0), _talkSide('L'), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -400,10 +400,11 @@ void Scene::hideFace(char side) {
 		_faceRight = nullptr;
 }
 
-void Scene::setTalkText(const Common::String &text, int color, int width) {
+void Scene::setTalkText(const Common::String &text, int color, int width, char side) {
 	_talkText = text;
 	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
 	_talkWidth = width;
+	_talkSide = side;
 	_talkVisible = true;
 }
 
@@ -422,8 +423,9 @@ void Scene::drawUI() {
 		return;
 
 	const int width = (_talkWidth > 0) ? _talkWidth : 300;
-	_vm->getGraphicsManager()->drawText(_talkText, Common::Point((kScreenWidth - width) / 2, 420),
-		width, _textColors[_talkColor], Graphics::kTextAlignCenter);
+	const int x = (_talkSide == 'R') ? (kScreenWidth - width) : 0;
+	_vm->getGraphicsManager()->drawText(_talkText, Common::Point(x, 140),
+		width, _textColors[_talkColor], Graphics::kTextAlignLeft);
 }
 
 Common::File *Scene::loadFile(const Common::String &filename, bool optional) {

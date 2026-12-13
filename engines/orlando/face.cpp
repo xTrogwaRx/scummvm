@@ -69,7 +69,9 @@ void Face::startTalking(uint32 length) {
 	_talkLength = length;
 	_talkStartTime = 0;
 	_talkTimingStarted = false;
-	_blinkFrames = 0;
+	// The original checks cursor % 100 == 0 before drawing, so a new talk
+	// starts with a blink at cursor 0 as well.
+	_blinkFrames = length > 0 ? 5 : 0;
 }
 
 void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) {

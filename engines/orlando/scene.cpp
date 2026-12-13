@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -844,6 +844,11 @@ bool Scene::run() {
 	for (Common::HashMap<Common::String, Person*>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
 		i->_value->update(time, this);
 	}
+
+	// Non-waiting TALK commands return immediately, but their subtitle still
+	// has to disappear when the voice clip ends.
+	if (_talkVisible && _talkDialog != nullptr && !_talkDialog->isTalking(_vm))
+		clearTalkText();
 
 	// Draw scene windows
 	GraphicsManager *graphics = _vm->getGraphicsManager();

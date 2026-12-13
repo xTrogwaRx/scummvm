@@ -431,6 +431,7 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 			}
 
 			_vm->getScene()->setTalkText(option.text, color, width, pos, align, bottom, faceFill);
+			_vm->getScene()->setTalkDialog(dialog);
 		}
 		_macro->setWaiting(wait);
 		return !wait;

@@ -86,6 +86,7 @@ protected:
 	Face *_faceRight;
 	Dialog *_activeDialog;
 	Dialog *_talkDialog;
+	uint32 _talkEndTime;
 	int _dialogPressedOption;
 	uint32 _dialogSelectTime;
 	Common::String _talkText;
@@ -156,8 +157,10 @@ public:
 	bool isDialogActive() const { return _activeDialog != nullptr; }
 	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, uint16 faceFill = 0);
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }
+	void setTalkTimer(uint32 textLength);
+	bool isTalkTimerActive() const;
 	uint16 getFaceTextColor(char side) const;
-	void clearTalkText() { _talkVisible = false; _talkDialog = nullptr; }
+	void clearTalkText() { _talkVisible = false; _talkDialog = nullptr; _talkEndTime = 0; }
 	Person *getPerson(const Common::String &id);
 	Area *getArea(const Common::String &id) { return _areas.getValOrDefault(id, nullptr); }
 	Insertion *getInsertion(const Common::String &id) { return _insertions.getValOrDefault(id, nullptr); }

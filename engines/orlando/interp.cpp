@@ -432,6 +432,7 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 
 			_vm->getScene()->setTalkText(option.text, color, width, pos, align, bottom, faceFill);
 			_vm->getScene()->setTalkDialog(dialog);
+			_vm->getScene()->setTalkTimer(option.text.size());
 		}
 		_macro->setWaiting(wait);
 		return !wait;
@@ -440,9 +441,10 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 		if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
 			dialog->skip(_vm);
 		}
-		if (dialog->isTalking(_vm)) {
+		if (_vm->getScene()->isTalkTimerActive()) {
 			return false;
 		} else {
+			dialog->skip(_vm);
 			_vm->getScene()->clearTalkText();
 			_macro->setWaiting(false);
 			return true;

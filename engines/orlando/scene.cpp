@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -441,6 +441,18 @@ void Scene::setTalkText(const Common::String &text, int color, int width, const 
 	_talkAlign = align;
 	_talkBottom = bottom;
 	_talkVisible = true;
+}
+
+void Scene::setTalkTimer(uint32 textLength) {
+	// TALK case 0x0B: DAT_008b07f8 = strlen(text) * 3 + 200.
+	// The original decrements it once per update frame; our equivalent update
+	// rate is 60 Hz, while the timer itself is kept in milliseconds.
+	const uint32 frames = textLength * 3 + 200;
+	_talkEndTime = _vm->getTotalPlayTime() + frames * 1000 / 60;
+}
+
+bool Scene::isTalkTimerActive() const {
+	return _talkEndTime != 0 && _vm->getTotalPlayTime() < _talkEndTime;
 }
 
 void Scene::drawUI() {
@@ -851,10 +863,17 @@ bool Scene::run() {
 		i->_value->update(time, this);
 	}
 
-	// Non-waiting TALK commands return immediately, but their subtitle still
-	// has to disappear when the voice clip ends.
-	if (_talkVisible && _talkDialog != nullptr && !_talkDialog->isTalking(_vm))
-		clearTalkText();
+	// TALK text uses the original per-character lifetime timer, independently
+	// of whether the macro waits. When it expires, stop the voice as well.
+	if (_talkVisible) {
+		if (_talkEndTime != 0 && time >= _talkEndTime) {
+			if (_talkDialog != nullptr)
+				_talkDialog->skip(_vm);
+			clearTalkText();
+		} else if (_talkEndTime == 0 && _talkDialog != nullptr && !_talkDialog->isTalking(_vm)) {
+			clearTalkText();
+		}
+	}
 
 	// Draw scene windows
 	GraphicsManager *graphics = _vm->getGraphicsManager();

@@ -77,7 +77,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdEffectVolume,
 	&ScriptInterpreter::cmdUnknown, // TalkRandom
 	&ScriptInterpreter::cmdUnknown, // Take
-	&ScriptInterpreter::cmdUnknown, // RunFilmP
+	&ScriptInterpreter::cmdRunFilmP,
 	&ScriptInterpreter::cmdUnknown, // Extra
 	&ScriptInterpreter::cmdUnknown, // MoveAR: unused
 	&ScriptInterpreter::cmdUnknown, // SetFrame
@@ -367,6 +367,30 @@ bool ScriptInterpreter::cmdRunInsertion(const MacroCommand &cmd) {
 			return true;
 		}
 	}
+	return true;
+}
+
+bool ScriptInterpreter::cmdRunFilmP(const MacroCommand &cmd) {
+	if (cmd.args.size() < 5)
+		return true;
+
+	Common::String id = cmd.args[1];
+	int x = toInt(cmd.args[2]);
+	int y = toInt(cmd.args[3]);
+	int mode = toInt(cmd.args[4]);
+
+	if (!_macro->isWaiting()) {
+		if (!_vm->getScene()->playFilm(id, Common::Point(x, y), mode))
+			return true;
+		// The original runs the film synchronously.
+		_macro->setWaiting(true);
+		return false;
+	}
+
+	if (_vm->getScene()->isFilmActive())
+		return false;
+
+	_macro->setWaiting(false);
 	return true;
 }
 

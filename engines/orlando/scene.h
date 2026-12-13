@@ -82,6 +82,7 @@ protected:
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
 
+	Film *_activeFilm;
 	Face *_faceLeft;
 	Face *_faceRight;
 	Dialog *_activeDialog;
@@ -162,6 +163,8 @@ public:
 	void showDialog(Dialog *dialog, const Common::String &speaker = Common::String());
 	void hideDialog() { _activeDialog = nullptr; }
 	bool isDialogActive() const { return _activeDialog != nullptr; }
+	bool playFilm(const Common::String &id, const Common::Point &pos, int mode);
+	bool isFilmActive() const;
 	void showTalkPhrase(const Common::String &text, int width, const Common::String &speaker);
 	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, char faceSide = 0, uint16 faceFill = 0);
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }

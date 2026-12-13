@@ -96,6 +96,8 @@ public:
 	 * Overlays drawn after this call (films, UI) are not affected.
 	 */
 	void applyBrightness(float brightness);
+	/** Applies a darkening mask (IM*.PBM) to the scene buffer. */
+	void drawFilmMask(const Graphics::Surface &mask, const Common::Point &pos);
 	/** Starts drawing text and faces into the unlit UI overlay. */
 	void beginUI() { _uiActive = true; }
 	/** Finishes drawing the UI overlay. */

@@ -25,6 +25,7 @@
 
 #include "common/str.h"
 #include "common/array.h"
+#include "common/rect.h"
 
 namespace Graphics {
 	struct Surface;
@@ -38,15 +39,40 @@ class Scene;
 /**
  * Represents a stand-alone animation.
  */
+class GraphicsManager;
+
 class Film {
+	struct Effect {
+		int frame;
+		Common::String sound;
+		int channel;
+		int left;
+		int right;
+	};
+
 	Common::String _id;
-	Graphics::Surface *_background;
 	Common::Array<Graphics::Surface*> _frames;
+	Common::Array<Effect> _effects;
+	Graphics::Surface *_mask;
+	Scene *_scene;
+	uint _effectCursor;
+	int _delay;
+	int _frame;
+	uint32 _frameTime;
+	Common::Point _pos;
+	bool _verticalFlip;
+	bool _playing;
+	int _mode;
 
 public:
 	Film(const Common::String &id);
 	~Film();
 	bool load(TextParser &parser, Scene *scene);
+	void play(const Common::Point &pos, int mode, uint32 time);
+	void update(uint32 time);
+	void draw(GraphicsManager *graphics) const;
+	void stop() { _playing = false; }
+	bool isPlaying() const { return _playing; }
 };
 
 } // End of namespace Orlando

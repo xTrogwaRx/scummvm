@@ -26,10 +26,12 @@
 #include "orlando/film.h"
 #include "orlando/text_parser.h"
 #include "orlando/scene.h"
+#include "orlando/graphics.h"
 
 namespace Orlando {
 
-Film::Film(const Common::String &id) : _id(id), _background(nullptr) {
+Film::Film(const Common::String &id) : _id(id), _mask(nullptr), _scene(nullptr), _effectCursor(0),
+	_delay(100), _frame(0), _frameTime(0), _verticalFlip(false), _playing(false), _mode(0) {
 }
 
 Film::~Film() {
@@ -39,17 +41,15 @@ Film::~Film() {
 			delete (*i);
 		}
 	}
-	if (_background != nullptr) {
-		_background->free();
-		delete _background;
+	if (_mask != nullptr) {
+		_mask->free();
+		delete _mask;
 	}
 }
 
 bool Film::load(TextParser &parser, Scene *scene) {
-	parser.readInt();
-	_background = scene->loadSurface(parser.readString(), 8);
-	if (!_background)
-		return false;
+	_scene = scene;
+	_delay = MAX<int>(1, parser.readInt());
 	while (!parser.eof()) {
 		Common::String id = parser.readString();
 		if (id.empty() || id.firstChar() == '[') {
@@ -57,10 +57,13 @@ bool Film::load(TextParser &parser, Scene *scene) {
 			break;
 		}
 		if (id.equalsIgnoreCase("EFFECT")) {
-			parser.readString();
-			parser.readInt();
-			parser.readInt();
-			parser.readInt();
+			Effect effect;
+			effect.frame = (int)_frames.size();
+			effect.sound = parser.readString();
+			effect.channel = parser.readInt();
+			effect.left = parser.readInt();
+			effect.right = parser.readInt();
+			_effects.push_back(effect);
 		} else {
 			Graphics::Surface *surface = scene->loadSurface(id, 8);
 			if (!surface)
@@ -68,7 +71,83 @@ bool Film::load(TextParser &parser, Scene *scene) {
 			_frames.push_back(surface);
 		}
 	}
+	if (_frames.empty())
+		return false;
+
+	// The original selects a pre-rendered border mask by frame width.
+	const int width = _frames[0]->w;
+	Common::String maskName = Common::String::format("IM%d.PBM", width);
+	_mask = scene->loadSurface(maskName, 8);
 	return true;
+}
+
+void Film::play(const Common::Point &pos, int mode, uint32 time) {
+	// RUNFILMP passes the center of the film. In the original draw routine
+	// (FUN_0046df60) the direction argument controls a vertical flip; modes
+	// 1 and 3 pass a negative direction. There is no horizontal flip.
+	_pos = pos;
+	_mode = mode;
+	_verticalFlip = (mode == 1 || mode == 3);
+	_frame = 0;
+	_effectCursor = 0;
+	_frameTime = time;
+	_playing = !_frames.empty();
+}
+
+void Film::update(uint32 time) {
+	if (!_playing)
+		return;
+
+	while (_playing && time >= _frameTime + (uint32)_delay) {
+		_frameTime += _delay;
+		_frame++;
+
+		// FCM effects are stored between frame entries. Play every effect
+		// whose frame boundary has been reached.
+		while (_effectCursor < _effects.size() && _effects[_effectCursor].frame <= _frame) {
+			const Effect &effect = _effects[_effectCursor++];
+			if (_scene != nullptr)
+				_scene->playEffect(effect.sound, effect.left, effect.right);
+		}
+
+		if (_frame >= (int)_frames.size())
+			_playing = false;
+	}
+}
+
+static Common::Point centeredFilmPosition(const Common::Point &center, int width, int height) {
+	int x = center.x - width / 2;
+	int y = center.y - height / 2;
+	x = MAX<int>(0, MIN<int>(x, 640 - width));
+	y = MAX<int>(0, MIN<int>(y, 480 - height));
+	return Common::Point(x, y);
+}
+
+
+
+void Film::draw(GraphicsManager *graphics) const {
+	if (_frames.empty() || _frame < 0 || _frame >= (int)_frames.size())
+		return;
+
+	const Graphics::Surface *frame = _frames[_frame];
+	const Common::Point pos = centeredFilmPosition(_pos, frame->w, frame->h);
+
+	if (_mask != nullptr && (_mode == 2 || _mode == 3)) {
+		const Common::Point maskPos(pos.x - (_mask->w - frame->w) / 2,
+					pos.y - (_mask->h - frame->h) / 2);
+		graphics->drawFilmMask(*_mask, maskPos);
+	}
+
+	if (_verticalFlip) {
+		Graphics::Surface flipped;
+		flipped.copyFrom(*frame);
+		flipped.flipVertical(Common::Rect(flipped.w, flipped.h));
+		graphics->drawTransparent(flipped, pos);
+		flipped.free();
+		return;
+	}
+
+	graphics->drawTransparent(*frame, pos);
 }
 
 } // End of namespace Orlando

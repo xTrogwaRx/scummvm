@@ -99,6 +99,12 @@ class ScriptInterpreter {
 	 */
 	bool cmdRunInsertion(const MacroCommand &cmd);
 	/**
+	 * RUNFILMP <id> <x> <y> <mode>
+	 * Plays a stand-alone film centered at (<x>, <y>). <mode> controls
+	 * horizontal mirroring (2/3) and reverse playback (1/3).
+	 */
+	bool cmdRunFilmP(const MacroCommand &cmd);
+	/**
 	 * HIDE <person>
 	 * Makes a person invisible.
 	 */

@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -522,6 +522,23 @@ void Scene::hideFace(char side) {
 		_faceRight = nullptr;
 }
 
+bool Scene::playFilm(const Common::String &id, const Common::Point &pos, int mode) {
+	Film *film = getFilm(id);
+	if (film == nullptr) {
+		warning("Scene: Film %s not found", id.c_str());
+		return false;
+	}
+	if (_activeFilm != nullptr)
+		_activeFilm->stop();
+	_activeFilm = film;
+	film->play(pos, mode, _vm->getTotalPlayTime());
+	return true;
+}
+
+bool Scene::isFilmActive() const {
+	return _activeFilm != nullptr && _activeFilm->isPlaying();
+}
+
 void Scene::showDialog(Dialog *dialog, const Common::String &speaker) {
 	_activeDialog = dialog;
 	_dialogSpeaker = speaker;
@@ -929,7 +946,10 @@ bool Scene::run() {
 	if (_vm->getJack()) {
 		_vm->getJack()->update(time, this);
 
-		if (_activeDialog == nullptr && _talkVisible && _talkDialog != nullptr &&
+		if (_activeFilm != nullptr && _vm->getMouse()->getLeftButton() == kButtonReleased) {
+			_activeFilm->stop();
+			_activeFilm = nullptr;
+		} else if (_activeDialog == nullptr && _talkVisible && _talkDialog != nullptr &&
 				_vm->getMouse()->getLeftButton() == kButtonReleased) {
 			// The original lets a click cut off the current subtitle/voice,
 			// including TALK commands with the '+' (non-waiting) flag.
@@ -1028,6 +1048,12 @@ bool Scene::run() {
 		i->_value->update(time, this);
 	}
 
+	if (_activeFilm != nullptr) {
+		_activeFilm->update(time);
+		if (!_activeFilm->isPlaying())
+			_activeFilm = nullptr;
+	}
+
 	// TALK text uses the original per-character lifetime timer, independently
 	// of whether the macro waits. When it expires, stop the voice as well.
 	if (_talkVisible) {
@@ -1050,6 +1076,9 @@ bool Scene::run() {
 	graphics->applyBrightness(_brightness);
 
 	// Overlays (films, faces, subtitles) must stay unaffected by BRIGHTNESS.
+	if (_activeFilm != nullptr)
+		_activeFilm->draw(graphics);
+
 	drawUI();
 
 	return true;

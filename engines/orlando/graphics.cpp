@@ -147,6 +147,45 @@ void GraphicsManager::applyBrightness(float brightness) {
 	}
 }
 
+void GraphicsManager::drawFilmMask(const Graphics::Surface &mask, const Common::Point &pos) {
+	if (_screenBuffer == nullptr)
+		return;
+
+	const int width = _screenBuffer->w;
+	const int height = _screenBuffer->h;
+	const int maskPitch = mask.pitch / 2;
+	uint16 *screen = (uint16 *)_screenBuffer->getPixels();
+	const uint16 *maskPixels = (const uint16 *)mask.getPixels();
+	const int screenPitch = _screenBuffer->pitch / 2;
+
+	for (int y = 0; y < mask.h; y++) {
+		const int sy = pos.y + y;
+		if (sy < 0 || sy >= height)
+			continue;
+		for (int x = 0; x < mask.w; x++) {
+			const uint16 m = maskPixels[y * maskPitch + x];
+			if (m == 0)
+				continue;
+			const int sx = pos.x + x;
+			if (sx < 0 || sx >= width)
+				continue;
+
+			uint8 mr, mg, mb;
+			kScreenFormat.colorToRGB(m, mr, mg, mb);
+			const float alpha = (mr + mg + mb) * (1.0f / (3.0f * 255.0f)) * 0.25f;
+			if (alpha <= 0.0f)
+				continue;
+
+			uint8 r, g, b;
+			kScreenFormat.colorToRGB(screen[sy * screenPitch + sx], r, g, b);
+			r = (uint8)(r * (1.0f - alpha));
+			g = (uint8)(g * (1.0f - alpha));
+			b = (uint8)(b * (1.0f - alpha));
+			screen[sy * screenPitch + sx] = kScreenFormat.RGBToColor(r, g, b);
+		}
+	}
+}
+
 void GraphicsManager::updateScreen() {
 	OSystem *system = _vm->_system;
 

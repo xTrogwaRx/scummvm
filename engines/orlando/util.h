@@ -29,6 +29,13 @@
 namespace Orlando {
 
 /**
+ * The original game calibrates its update counter starting at 120. On
+ * systems where the refresh calibration is unavailable it keeps this
+ * fallback value; all script delays are expressed in these 1/120 s ticks.
+ */
+static const int kGameTickRate = 120;
+
+/**
  * Replaces the end of a string with another string.
  * @param str Source string.
  * @param replace Replacement string.

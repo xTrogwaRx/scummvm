@@ -24,6 +24,7 @@
 #define ORLANDO_INTERP_H
 
 #include "orlando/macro.h"
+#include "orlando/util.h"
 
 namespace Orlando {
 
@@ -40,8 +41,8 @@ class ScriptInterpreter {
 	Macro *_macro;
 	uint32 _time;
 
-	/** Every tick is a 1/60th of a second */
-	int ticksToMs(int ticks) { return ticks * 1000 / 60; }
+	/** Every tick is a 1/120th of a second, like the original counter. */
+	int ticksToMs(int ticks) { return ticks * 1000 / kGameTickRate; }
 	/** Some commands can be passed either a literal or a *VAR reference */
 	int getVarOrLiteral(const Common::String &arg) const;
 	/** Commands with a - at the end wait for the action to complete, + ignores it */

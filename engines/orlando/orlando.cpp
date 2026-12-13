@@ -102,7 +102,7 @@ Common::Error OrlandoEngine::run() {
 	setDebugger(new Debugger(this));
 	gotoScene(new MainMenu(this));
 
-	Graphics::FrameLimiter frameLimiter(_system, 60);
+	Graphics::FrameLimiter frameLimiter(_system, kGameTickRate);
 	Common::Event event;
 	while (!shouldQuit()) {
 		frameLimiter.startFrame();

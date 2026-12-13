@@ -43,7 +43,7 @@ Face::~Face() {
 	delete _head;
 }
 
-bool Face::load(Scene *scene, const Common::String &head, const char * const *eyes,
+bool Face::loadGlobal(Scene *scene, const Common::String &head, const char * const *eyes,
 		const char * const *mouths, const Common::Point &eyesPos, const Common::Point &mouthPos) {
 	_head = scene->loadSurface(head, 8);
 	if (!_head)
@@ -63,7 +63,7 @@ bool Face::load(Scene *scene, const Common::String &head, const char * const *ey
 	return true;
 }
 
-bool Face::load(TextParser &parser, Scene *scene) {
+bool Face::loadFromFcc(TextParser &parser, Scene *scene) {
 	_head = scene->loadSurface(parser.readString(), 8);
 	if (!_head)
 		return false;

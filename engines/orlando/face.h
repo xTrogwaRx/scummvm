@@ -57,8 +57,8 @@ class Face {
 public:
 	Face(const Common::String &id);
 	~Face();
-	bool load(TextParser &parser, Scene *scene);
-	bool load(Scene *scene, const Common::String &head, const char * const *eyes,
+	bool loadFromFcc(TextParser &parser, Scene *scene);
+	bool loadGlobal(Scene *scene, const Common::String &head, const char * const *eyes,
 			const char * const *mouths, const Common::Point &eyesPos, const Common::Point &mouthPos);
 	uint16 getTextColor() const { return _textColor; }
 	void setTextColor(uint16 color) { _textColor = color; }

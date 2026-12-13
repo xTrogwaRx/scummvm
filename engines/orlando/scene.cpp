@@ -308,7 +308,7 @@ bool Scene::loadFcc() {
 				break;
 			deleteFirstLast(id);
 			Face *face = new Face(id);
-			if (!face->load(parser, this)) {
+			if (!face->loadFromFcc(parser, this)) {
 				delete face;
 				return false;
 			}
@@ -332,7 +332,7 @@ bool Scene::loadGlobalFaces() {
 	static const char * const kJackArmyMouths[] = { "UJAW1.PBM", "UJAW2.PBM", "UJAW3.PBM", "UJAW4.PBM", "UJAW5.PBM" };
 
 	Face *jack = new Face("JACK");
-	if (!jack->load(this, "FACEJ.PBM", kJackEyes, kJackMouths,
+	if (!jack->loadGlobal(this, "FACEJ.PBM", kJackEyes, kJackMouths,
 			Common::Point(0x22, 0x30), Common::Point(0x23, 0x48))) {
 		delete jack;
 	} else {
@@ -341,7 +341,7 @@ bool Scene::loadGlobalFaces() {
 	}
 
 	Face *jackArmy = new Face("JACKWOJ");
-	if (!jackArmy->load(this, "FACEJAW.PBM", kJackArmyEyes, kJackArmyMouths,
+	if (!jackArmy->loadGlobal(this, "FACEJAW.PBM", kJackArmyEyes, kJackArmyMouths,
 			Common::Point(0x25, 0x2d), Common::Point(0x23, 0x47))) {
 		delete jackArmy;
 	} else {

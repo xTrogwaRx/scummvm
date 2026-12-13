@@ -522,12 +522,50 @@ void Scene::hideFace(char side) {
 		_faceRight = nullptr;
 }
 
-void Scene::showDialog(Dialog *dialog) {
+void Scene::showDialog(Dialog *dialog, const Common::String &speaker) {
 	_activeDialog = dialog;
+	_dialogSpeaker = speaker;
 	_dialogPressedOption = -1;
 	_dialogSelectTime = 0;
 	if (dialog != nullptr)
 		dialog->setAnswer(-1);
+}
+
+void Scene::showTalkPhrase(const Common::String &text, int width, const Common::String &speaker) {
+	Common::Point pos;
+	Graphics::TextAlign align = Graphics::kTextAlignCenter;
+	bool bottom = false;
+	char faceSide = 0;
+	uint16 faceFill = 0;
+
+	if (speaker == "LEFT") {
+		pos = Common::Point(0, 140);
+		faceSide = 'L';
+		faceFill = getFaceTextColor('L');
+	} else if (speaker == "RIGHT") {
+		pos = Common::Point(640 - width, 140);
+		faceSide = 'R';
+		faceFill = getFaceTextColor('R');
+	} else if (speaker == "POS") {
+		pos = Common::Point((640 - width) / 2, 140);
+	} else {
+		Person *person = getPerson(speaker);
+		if (person != nullptr) {
+			const Common::Rect bounds = person->getDrawRect();
+			if (bounds.width() > 0 && bounds.height() > 0) {
+				pos = Common::Point((bounds.left + bounds.right) / 2, bounds.top - 10);
+				bottom = true;
+			} else {
+				pos = Common::Point((int)person->getPosition().x, (int)person->getPosition().y - 100);
+				bottom = true;
+			}
+		} else {
+			pos = Common::Point((640 - width) / 2, 140);
+		}
+	}
+
+	setTalkText(text, 2, width, pos, align, bottom, faceSide, faceFill);
+	setTalkTimer(text.size());
 }
 
 uint16 Scene::getFaceTextColor(char side) const {
@@ -931,12 +969,20 @@ bool Scene::run() {
 			if (_dialogPressedOption >= 0 && _dialogSelectTime != 0 &&
 					time - _dialogSelectTime >= 200) {
 				const int option = _dialogPressedOption;
-				_activeDialog->setAnswer(option);
-				_activeDialog->talkOption(_vm, option);
+				Dialog *dialog = _activeDialog;
+				const DialogOption &selected = dialog->getOption(option);
+				const int width = selected.width > 0 ? selected.width : 300;
+
+				// The selected answer is spoken by the DIALOG speaker and must
+				// still be displayed as a TALK phrase while its voice plays.
+				showTalkPhrase(selected.text, width, _dialogSpeaker);
+				setTalkDialog(dialog);
+
+				dialog->setAnswer(option);
+				dialog->talkOption(_vm, option);
 				_activeDialog = nullptr;
 				_dialogPressedOption = -1;
 				_dialogSelectTime = 0;
-				clearTalkText();
 			}
 		} else if (!locked) {
 			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {

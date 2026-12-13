@@ -86,6 +86,7 @@ protected:
 	Face *_faceRight;
 	Dialog *_activeDialog;
 	Dialog *_talkDialog;
+	Common::String _dialogSpeaker;
 	uint32 _talkEndTime;
 	int _dialogPressedOption;
 	uint32 _dialogSelectTime;
@@ -158,9 +159,10 @@ public:
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
 	void showFace(const Common::String &id, char side);
 	void hideFace(char side);
-	void showDialog(Dialog *dialog);
+	void showDialog(Dialog *dialog, const Common::String &speaker = Common::String());
 	void hideDialog() { _activeDialog = nullptr; }
 	bool isDialogActive() const { return _activeDialog != nullptr; }
+	void showTalkPhrase(const Common::String &text, int width, const Common::String &speaker);
 	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, char faceSide = 0, uint16 faceFill = 0);
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }
 	void setTalkTimer(uint32 textLength);

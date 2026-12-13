@@ -383,9 +383,8 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 
 	Common::String person = cmd.args[1];
 	int id = toInt(cmd.args[2]);
-	// The third TALK argument selects the speaker/position, not a color.
-	// Original TALK uses the last [kolor_liter] pair for spoken subtitles.
-	const int color = 2;
+	// The third TALK argument selects the speaker/position, not a color;
+	// showTalkPhrase uses the scene's last [kolor_liter] pair.
 	bool wait = waitUntilComplete(cmd);
 
 	Dialog *dialog = _vm->getScene()->getDialog(id);
@@ -399,43 +398,8 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 		if (dialog->getOptionCount() > 0) {
 			const DialogOption &option = dialog->getOption(0);
 			const int width = option.width > 0 ? option.width : 300;
-			Common::Point pos;
-			Graphics::TextAlign align = Graphics::kTextAlignCenter;
-			bool bottom = false;
-			char faceSide = 0;
-			uint16 faceFill = 0;
-
-			if (person == "LEFT") {
-				pos = Common::Point(0, 140);
-				align = Graphics::kTextAlignCenter;
-				faceSide = 'L';
-				faceFill = _vm->getScene()->getFaceTextColor('L');
-			} else if (person == "RIGHT") {
-				pos = Common::Point(640 - width, 140);
-				align = Graphics::kTextAlignCenter;
-				faceSide = 'R';
-				faceFill = _vm->getScene()->getFaceTextColor('R');
-			} else if (person == "POS") {
-				pos = Common::Point((640 - width) / 2, 140);
-			} else {
-				Person *speaker = _vm->getScene()->getPerson(person);
-				if (speaker != nullptr) {
-					const Common::Rect bounds = speaker->getDrawRect();
-					if (bounds.width() > 0 && bounds.height() > 0) {
-						pos = Common::Point((bounds.left + bounds.right) / 2, bounds.top - 10);
-						bottom = true;
-					} else {
-						pos = Common::Point((int)speaker->getPosition().x, (int)speaker->getPosition().y - 100);
-						bottom = true;
-					}
-				} else {
-					pos = Common::Point((640 - width) / 2, 140);
-				}
-			}
-
-			_vm->getScene()->setTalkText(option.text, color, width, pos, align, bottom, faceSide, faceFill);
+			_vm->getScene()->showTalkPhrase(option.text, width, person);
 			_vm->getScene()->setTalkDialog(dialog);
-			_vm->getScene()->setTalkTimer(option.text.size());
 		}
 		_macro->setWaiting(wait);
 		return !wait;
@@ -460,6 +424,7 @@ bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {
 		return true;
 
 	int id = toInt(cmd.args[2]);
+	Common::String speaker = cmd.args[1];
 	Dialog *dialog = _vm->getScene()->getDialog(id);
 	if (dialog == nullptr) {
 		warning("ScriptInterpreter: Dialog %d not found", id);
@@ -467,7 +432,7 @@ bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {
 	}
 
 	if (!_macro->isWaiting()) {
-		_vm->getScene()->showDialog(dialog);
+		_vm->getScene()->showDialog(dialog, speaker);
 		_macro->setWaiting(true);
 		return false;
 	}

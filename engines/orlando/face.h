@@ -44,6 +44,8 @@ class Face {
 	uint16 _textColor;
 	uint32 _talkCursor;
 	uint32 _talkLength;
+	uint32 _talkStartTime;
+	bool _talkTimingStarted;
 	int _blinkFrames;
 	Graphics::Surface *_head;
 	Common::Point _eyesPos;

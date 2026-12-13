@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _blinkFrames(0), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _talkStartTime(0), _talkTimingStarted(false), _blinkFrames(0), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }
@@ -67,28 +67,47 @@ bool Face::load(TextParser &parser, Scene *scene) {
 void Face::startTalking(uint32 length) {
 	_talkCursor = 0;
 	_talkLength = length;
+	_talkStartTime = 0;
+	_talkTimingStarted = false;
 	_blinkFrames = 0;
 }
 
 void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) {
-	(void)time;
 	if (_head != nullptr)
 		graphics->drawTransparent(*_head, pos);
 
-	// FUN_00413910 face renderer: DAT_0086324e is the dialogue cursor.
+	// The original advances DAT_0086324e once per 33 ms dialogue update
+	// (about 30 Hz), not once per displayed frame. Driving it from the render
+	// loop made the mouth run twice as fast in non-debug builds.
+	static const uint32 kCursorInterval = 33;
+	if (_talkLength > 0) {
+		if (!_talkTimingStarted) {
+			_talkStartTime = time;
+			_talkTimingStarted = true;
+		}
+
+		uint32 targetCursor = (time - _talkStartTime) / kCursorInterval;
+		if (targetCursor > _talkLength)
+			targetCursor = _talkLength;
+
+		while (_talkCursor < targetCursor) {
+			_talkCursor++;
+			if (_talkCursor % 100 == 0)
+				_blinkFrames = 5;
+			else if (_blinkFrames > 0)
+				_blinkFrames--;
+		}
+	}
+
 	// Eyes blink every 100 cursor frames using DAT_005036c4.
 	static const byte kBlinkSequence[] = { 0, 1, 0, 1, 2 };
-	if (_talkCursor % 100 == 0)
-		_blinkFrames = ARRAYSIZE(kBlinkSequence);
-
 	if (_eyes[0] != nullptr) {
 		const int eyeFrame = _blinkFrames > 0
-			? kBlinkSequence[(ARRAYSIZE(kBlinkSequence) - _blinkFrames) % ARRAYSIZE(kBlinkSequence)] : 0;
+			? kBlinkSequence[(5 - _blinkFrames) % ARRAYSIZE(kBlinkSequence)] : 0;
 		graphics->drawTransparent(*_eyes[eyeFrame], pos + _eyesPos);
 	}
 
-	// DAT_005036cc is the original 10-step mouth sequence. The same dialogue
-	// cursor advances once per rendered face frame.
+	// DAT_005036cc is the original 10-step mouth sequence.
 	static const byte kMouthSequence[] = { 2, 0, 3, 4, 2, 1, 3, 4, 3, 1 };
 	int mouthFrame = 0;
 	if (_talkCursor < _talkLength)
@@ -96,11 +115,6 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 
 	if (_mouth[0] != nullptr)
 		graphics->drawTransparent(*_mouth[mouthFrame], pos + _mouthPos);
-
-	if (_blinkFrames > 0)
-		_blinkFrames--;
-	if (_talkCursor < _talkLength)
-		_talkCursor++;
 }
 
 } // End of namespace Orlando

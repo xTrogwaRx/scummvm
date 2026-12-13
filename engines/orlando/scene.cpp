@@ -336,7 +336,7 @@ bool Scene::loadGlobalFaces() {
 			Common::Point(0x22, 0x30), Common::Point(0x23, 0x48))) {
 		delete jack;
 	} else {
-		jack->setTextColor(0xae1c);
+		jack->setTextColor(0xffff);
 		_faces["JACK"] = jack;
 	}
 
@@ -345,7 +345,7 @@ bool Scene::loadGlobalFaces() {
 			Common::Point(0x25, 0x2d), Common::Point(0x23, 0x47))) {
 		delete jackArmy;
 	} else {
-		jackArmy->setTextColor(0xae1c);
+		jackArmy->setTextColor(0xffff);
 		_faces["JACKWOJ"] = jackArmy;
 	}
 
@@ -535,15 +535,17 @@ uint16 Scene::getFaceTextColor(char side) const {
 	return face != nullptr ? face->getTextColor() : 0;
 }
 
-void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, uint16 faceFill) {
+void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, char faceSide, uint16 faceFill) {
 	_talkText = text;
 	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
 	_talkFaceFill = faceFill;
 	const uint32 talkLength = text.size();
+	// Only the speaking portrait moves its mouth. Reset the other portrait so
+	// an earlier TALK cannot leave it animating in parallel.
 	if (_faceLeft != nullptr)
-		_faceLeft->startTalking(talkLength);
+		_faceLeft->startTalking(faceSide == 'L' ? talkLength : 0);
 	if (_faceRight != nullptr)
-		_faceRight->startTalking(talkLength);
+		_faceRight->startTalking(faceSide == 'R' ? talkLength : 0);
 	_talkWidth = width;
 	_talkPos = pos;
 	_talkAlign = align;

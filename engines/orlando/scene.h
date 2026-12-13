@@ -161,7 +161,7 @@ public:
 	void showDialog(Dialog *dialog);
 	void hideDialog() { _activeDialog = nullptr; }
 	bool isDialogActive() const { return _activeDialog != nullptr; }
-	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, uint16 faceFill = 0);
+	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, char faceSide = 0, uint16 faceFill = 0);
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }
 	void setTalkTimer(uint32 textLength);
 	bool isTalkTimerActive() const;

@@ -760,7 +760,13 @@ bool Scene::run() {
 	if (_vm->getJack()) {
 		_vm->getJack()->update(time, this);
 
-		if (_activeDialog != nullptr) {
+		if (_activeDialog == nullptr && _talkVisible && _talkDialog != nullptr &&
+				_vm->getMouse()->getLeftButton() == kButtonReleased) {
+			// The original lets a click cut off the current subtitle/voice,
+			// including TALK commands with the '+' (non-waiting) flag.
+			_talkDialog->skip(_vm);
+			clearTalkText();
+		} else if (_activeDialog != nullptr) {
 			const Common::Point mousePos = _vm->getMouse()->getPosition();
 			const ButtonState button = _vm->getMouse()->getLeftButton();
 			const Common::Array<int> order = getDialogOptionOrder();

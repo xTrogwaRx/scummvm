@@ -51,6 +51,7 @@ private:
 		kWalkSpeedChanged = 'wspd'
 	};
 
+	GUI::CheckboxWidget *_easyVersionCheckbox;
 	GUI::SliderWidget *_walkSpeedSlider;
 	GUI::StaticTextWidget *_walkSpeedValue;
 

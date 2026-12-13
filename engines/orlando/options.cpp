@@ -41,7 +41,10 @@ static const int kWalkSpeedSliderSteps = 170;
 
 OrlandoOptionsWidget::OrlandoOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &domain) :
 		OptionsContainerWidget(boss, name, "OrlandoGameOptionsDialog", domain),
-		_walkSpeedSlider(nullptr), _walkSpeedValue(nullptr) {
+		_easyVersionCheckbox(nullptr), _walkSpeedSlider(nullptr), _walkSpeedValue(nullptr) {
+	_easyVersionCheckbox = new GUI::CheckboxWidget(widgetsBoss(), "OrlandoGameOptionsDialog.EasyVersion",
+		_("Easy version"), _("Director's Cut easy difficulty (only applies to new games)"));
+
 	GUI::StaticTextWidget *text = new GUI::StaticTextWidget(widgetsBoss(), "OrlandoGameOptionsDialog.WalkSpeedLabel", _("Walk speed:"));
 	text->setAlign(Graphics::TextAlign::kTextAlignEnd);
 
@@ -55,6 +58,8 @@ OrlandoOptionsWidget::OrlandoOptionsWidget(GUI::GuiObject *boss, const Common::S
 }
 
 void OrlandoOptionsWidget::load() {
+	_easyVersionCheckbox->setState(ConfMan.getBool("easy", _domain));
+
 	int walkSpeed = kWalkSpeedDefault;
 	if (ConfMan.hasKey("orlando_walk_speed", _domain))
 		walkSpeed = ConfMan.getInt("orlando_walk_speed", _domain);
@@ -66,6 +71,7 @@ void OrlandoOptionsWidget::load() {
 }
 
 bool OrlandoOptionsWidget::save() {
+	ConfMan.setBool("easy", _easyVersionCheckbox->getState(), _domain);
 	ConfMan.setInt("orlando_walk_speed", getWalkSpeedValue(), _domain);
 	return true;
 }
@@ -74,6 +80,7 @@ void OrlandoOptionsWidget::defineLayout(GUI::ThemeEval &layouts, const Common::S
 	layouts.addDialog(layoutName, overlayedLayout)
 		.addLayout(GUI::ThemeLayout::kLayoutVertical, 5)
 			.addPadding(0, 0, 0, 0)
+			.addWidget("EasyVersion", "Checkbox")
 			.addLayout(GUI::ThemeLayout::kLayoutHorizontal, 12)
 				.addPadding(0, 0, 0, 0)
 				.addWidget("WalkSpeedLabel", "OptionsLabel")

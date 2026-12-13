@@ -85,6 +85,8 @@ protected:
 	Face *_faceLeft;
 	Face *_faceRight;
 	Dialog *_activeDialog;
+	int _dialogPressedOption;
+	uint32 _dialogSelectTime;
 	Common::String _talkText;
 	int _talkColor;
 	uint16 _talkFaceFill;

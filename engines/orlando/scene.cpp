@@ -55,7 +55,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -416,6 +416,8 @@ void Scene::hideFace(char side) {
 
 void Scene::showDialog(Dialog *dialog) {
 	_activeDialog = dialog;
+	_dialogPressedOption = -1;
+	_dialogSelectTime = 0;
 	if (dialog != nullptr)
 		dialog->setAnswer(-1);
 }
@@ -479,7 +481,10 @@ void Scene::drawUI() {
 		int y = kScreenHeight - 10 - (int)order.size() * 24;
 		for (uint i = 0; i < order.size(); i++) {
 			const DialogOption &option = _activeDialog->getOption(order[i]);
-			graphics->drawText(option.text, Common::Point(6, y), kScreenWidth - 12, _textColors[0], Graphics::kTextAlignLeft);
+			TextColor color = _textColors[0];
+			if (order[i] == _dialogPressedOption)
+				color.fill = 0xffff;
+			graphics->drawText(option.text, Common::Point(6, y), kScreenWidth - 12, color, Graphics::kTextAlignLeft);
 			y += 24;
 		}
 	}
@@ -756,21 +761,45 @@ bool Scene::run() {
 		_vm->getJack()->update(time, this);
 
 		if (_activeDialog != nullptr) {
-			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
-				const Common::Point mousePos = _vm->getMouse()->getPosition();
-				const Common::Array<int> order = getDialogOptionOrder();
-				int y = 480 - 10 - (int)order.size() * 24;
-				for (uint i = 0; i < order.size(); i++) {
-					if (mousePos.y >= y && mousePos.y < y + 24) {
-						const int option = order[i];
-						_activeDialog->setAnswer(option);
-						_activeDialog->talkOption(_vm, option);
-						_activeDialog = nullptr;
-						clearTalkText();
-						break;
-					}
-					y += 24;
+			const Common::Point mousePos = _vm->getMouse()->getPosition();
+			const ButtonState button = _vm->getMouse()->getLeftButton();
+			const Common::Array<int> order = getDialogOptionOrder();
+
+			int hoveredOption = -1;
+			int y = 480 - 10 - (int)order.size() * 24;
+			for (uint i = 0; i < order.size(); i++) {
+				if (mousePos.y >= y && mousePos.y < y + 24)
+					hoveredOption = order[i];
+				y += 24;
+			}
+
+			if (button == kButtonPressed && hoveredOption >= 0) {
+				// In the original the selected option turns white while the
+				// left button is held down (FUN_0040c4f0 / FUN_0040bdc0).
+				_dialogPressedOption = hoveredOption;
+				_dialogSelectTime = 0;
+			} else if (button == kButtonReleased) {
+				if (hoveredOption >= 0) {
+					_dialogPressedOption = hoveredOption;
+					if (_dialogSelectTime == 0)
+						_dialogSelectTime = time;
+				} else {
+					_dialogPressedOption = -1;
+					_dialogSelectTime = 0;
 				}
+			}
+
+			// The original waits 200 ms after the mouse release before it
+			// removes the option windows and accepts the answer.
+			if (_dialogPressedOption >= 0 && _dialogSelectTime != 0 &&
+					time - _dialogSelectTime >= 200) {
+				const int option = _dialogPressedOption;
+				_activeDialog->setAnswer(option);
+				_activeDialog->talkOption(_vm, option);
+				_activeDialog = nullptr;
+				_dialogPressedOption = -1;
+				_dialogSelectTime = 0;
+				clearTalkText();
 			}
 		} else if (!locked) {
 			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {

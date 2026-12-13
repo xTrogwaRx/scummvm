@@ -43,6 +43,26 @@ Face::~Face() {
 	delete _head;
 }
 
+bool Face::load(Scene *scene, const Common::String &head, const char * const *eyes,
+		const char * const *mouths, const Common::Point &eyesPos, const Common::Point &mouthPos) {
+	_head = scene->loadSurface(head, 8);
+	if (!_head)
+		return false;
+	_eyesPos = eyesPos;
+	for (int i = 0; i < ARRAYSIZE(_eyes); i++) {
+		_eyes[i] = scene->loadSurface(eyes[i], 8);
+		if (!_eyes[i])
+			return false;
+	}
+	_mouthPos = mouthPos;
+	for (int i = 0; i < ARRAYSIZE(_mouth); i++) {
+		_mouth[i] = scene->loadSurface(mouths[i], 8);
+		if (!_mouth[i])
+			return false;
+	}
+	return true;
+}
+
 bool Face::load(TextParser &parser, Scene *scene) {
 	_head = scene->loadSurface(parser.readString(), 8);
 	if (!_head)

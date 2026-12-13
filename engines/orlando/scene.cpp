@@ -181,6 +181,85 @@ bool Scene::loadCcg() {
 	return true;
 }
 
+bool Scene::loadGlobalCcg() {
+	Common::File *ccg = loadFile("GLOBAL.CCG", true);
+	if (ccg == nullptr)
+		return true;
+
+	TextParser parser = TextParser(ccg);
+	while (!parser.eof()) {
+		Common::String section = parser.readString();
+		if (section.firstChar() != '[')
+			continue;
+		deleteFirstLast(section);
+
+		if (section == "ELEMENTY") {
+			while (!parser.eof()) {
+				Common::String id = parser.readString();
+				if (id.empty() || id.firstChar() == '[') {
+					parser.rewind();
+					break;
+				}
+
+				Element *element = new Element(id);
+				element->setWindow(addWindow());
+				if (!element->load(parser, this)) {
+					delete element;
+					return false;
+				}
+				// Scene-specific elements take precedence over the global
+				// element table.
+				if (_elements.getValOrDefault(id, nullptr) != nullptr)
+					delete element;
+				else
+					_elements[id] = element;
+			}
+		} else {
+			break;
+		}
+	}
+	return true;
+}
+
+bool Scene::loadGlobalIcs() {
+	Common::File *ics = loadFile("GLOBAL.ICS", true);
+	if (ics == nullptr)
+		return true;
+
+	TextParser parser = TextParser(ics);
+	while (!parser.eof()) {
+		Common::String id = parser.readString();
+		if (id.empty())
+			break;
+		deleteFirstLast(id);
+		Insertion *insertion = new Insertion(id);
+		if (!insertion->load(parser, this)) {
+			delete insertion;
+			return false;
+		}
+		_insertions[id] = insertion;
+	}
+	return true;
+}
+
+bool Scene::loadGlobalMcc() {
+	Common::File *mcc = loadFile("GLOBAL.MCC", true);
+	if (mcc == nullptr)
+		return true;
+
+	TextParser parser = TextParser(mcc);
+	while (!parser.eof()) {
+		Common::String id = parser.readString();
+		if (id.empty())
+			break;
+		deleteFirstLast(id);
+		Macro *macro = new Macro(id);
+		macro->load(parser);
+		_macros[id] = macro;
+	}
+	return true;
+}
+
 bool Scene::loadDcn() {
 	Common::File *dcn = loadFile(_id + ".DCN", true);
 	if (dcn == nullptr)
@@ -210,11 +289,6 @@ bool Scene::loadDcn() {
 }
 
 bool Scene::loadFcc() {
-	Common::File *fcc = loadFile(_id + ".FCC", true);
-	if (fcc == nullptr)
-		return true;
-	TextParser parser = TextParser(fcc);
-
 	// Original DAT_008fbab4. The first two entries are the no-face defaults;
 	// the following entries are selected by the loaded face index.
 	static const uint16 kFaceTextColors[] = {
@@ -222,23 +296,57 @@ bool Scene::loadFcc() {
 		0xae1c, 0x9f71, 0xfc88, 0xae1c, 0x9f71, 0xfc88,
 		0xae1c, 0x9f71, 0xfc88, 0xae1c
 	};
-	int faceIndex = 0;
 
-	while (!parser.eof()) {
-		Common::String id = parser.readString();
-		if (id.empty())
-			break;
-		deleteFirstLast(id);
-		Face *face = new Face(id);
-		if (!face->load(parser, this)) {
-			delete face;
-			return false;
+	Common::File *fcc = loadFile(_id + ".FCC", true);
+	if (fcc != nullptr) {
+		TextParser parser = TextParser(fcc);
+		int faceIndex = 0;
+
+		while (!parser.eof()) {
+			Common::String id = parser.readString();
+			if (id.empty())
+				break;
+			deleteFirstLast(id);
+			Face *face = new Face(id);
+			if (!face->load(parser, this)) {
+				delete face;
+				return false;
+			}
+			const int colorIndex = faceIndex + 2;
+			if (colorIndex < ARRAYSIZE(kFaceTextColors))
+				face->setTextColor(kFaceTextColors[colorIndex]);
+			_faces[id] = face;
+			faceIndex++;
 		}
-		const int colorIndex = faceIndex + 2;
-		if (colorIndex < ARRAYSIZE(kFaceTextColors))
-			face->setTextColor(kFaceTextColors[colorIndex]);
-		_faces[id] = face;
-		faceIndex++;
+	}
+
+	// JACK is not listed in scene FCC files; the original creates these two
+	// portraits from RESOURCE.PAK (hard-coded face setup in the EXE).
+	return loadGlobalFaces();
+}
+
+bool Scene::loadGlobalFaces() {
+	static const char * const kJackEyes[] = { "OCJA1.PBM", "OCJA2.PBM", "OCJA3.PBM" };
+	static const char * const kJackMouths[] = { "USJA1.PBM", "USJA2.PBM", "USJA3.PBM", "USJA4.PBM", "USJA5.PBM" };
+	static const char * const kJackArmyEyes[] = { "OJAW1.PBM", "OJAW2.PBM", "OJAW3.PBM" };
+	static const char * const kJackArmyMouths[] = { "UJAW1.PBM", "UJAW2.PBM", "UJAW3.PBM", "UJAW4.PBM", "UJAW5.PBM" };
+
+	Face *jack = new Face("JACK");
+	if (!jack->load(this, "FACEJ.PBM", kJackEyes, kJackMouths,
+			Common::Point(0x22, 0x30), Common::Point(0x23, 0x48))) {
+		delete jack;
+	} else {
+		jack->setTextColor(0xae1c);
+		_faces["JACK"] = jack;
+	}
+
+	Face *jackArmy = new Face("JACKWOJ");
+	if (!jackArmy->load(this, "FACEJAW.PBM", kJackArmyEyes, kJackArmyMouths,
+			Common::Point(0x25, 0x2d), Common::Point(0x23, 0x47))) {
+		delete jackArmy;
+	} else {
+		jackArmy->setTextColor(0xae1c);
+		_faces["JACKWOJ"] = jackArmy;
 	}
 
 	return true;
@@ -539,8 +647,14 @@ Common::File *Scene::loadFile(const Common::String &filename, bool optional) {
 		file = _vm->getResourceManager()->loadPakFile(*_pak, filename, optional);
 	} else if (_pakEx != nullptr && _pakEx->hasFile(Common::Path(filename))) {
 		file = _vm->getResourceManager()->loadPakFile(*_pakEx, filename, optional);
-	} else if (!optional) {
-		warning("ResourceManager: File not found in PAK: %s", filename.c_str());
+	} else {
+		// Scene archives may reference global graphics/audio from RESOURCE.PAK
+		// or GLOBAL.PAK (for example the JACK portrait).
+		file = _vm->getResourceManager()->loadResourceFile(filename, true);
+		if (file == nullptr)
+			file = _vm->getResourceManager()->loadGlobalFile(filename, true);
+		if (file == nullptr && !optional)
+			warning("ResourceManager: File not found in PAK: %s", filename.c_str());
 	}
 	return file;
 }
@@ -733,13 +847,16 @@ bool Scene::initialize() {
 		return false;
 
 	if (!loadCcg() ||
+		!loadGlobalCcg() ||
 		!loadDcn() ||
 		!loadFcc() ||
 		!loadPcs() ||
 		!loadAce() ||
 		!loadAci() ||
+		!loadGlobalIcs() ||
 		!loadIcs() ||
 		!loadFcm() ||
+		!loadGlobalMcc() ||
 		!loadMcc())
 		return false;
 

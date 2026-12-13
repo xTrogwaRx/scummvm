@@ -167,12 +167,12 @@ Common::File *ResourceManager::loadRawFile(const Common::String &filename) const
 	return file;
 }
 
-Common::File *ResourceManager::loadGlobalFile(const Common::String &filename) const {
-	return loadPakFile(*_globalPak, filename);
+Common::File *ResourceManager::loadGlobalFile(const Common::String &filename, bool optional) const {
+	return loadPakFile(*_globalPak, filename, optional);
 }
 
-Common::File *ResourceManager::loadResourceFile(const Common::String &filename) const {
-	return loadPakFile(*_resourcePak, filename);
+Common::File *ResourceManager::loadResourceFile(const Common::String &filename, bool optional) const {
+	return loadPakFile(*_resourcePak, filename, optional);
 }
 
 } // End of namespace Orlando

@@ -118,10 +118,16 @@ protected:
 	Common::Array<int> getDialogOptionOrder() const;
 	/** Loads configurations and graphics. */
 	bool loadCcg();
+	/** Loads global elements, insertions and macros shared by all scenes. */
+	bool loadGlobalCcg();
+	bool loadGlobalIcs();
+	bool loadGlobalMcc();
 	/** Loads dialogs. */
 	bool loadDcn();
 	/** Loads faces. */
 	bool loadFcc();
+	/** Loads the hard-coded global JACK portraits from RESOURCE.PAK. */
+	bool loadGlobalFaces();
 	/** Loads persons. */
 	bool loadPcs();
 	/** Loads areas. */

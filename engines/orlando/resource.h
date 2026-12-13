@@ -94,13 +94,14 @@ public:
 	 * @param filename File to load.
 	 * @return Loaded resource, or nullptr if an error occured.
 	 */
-	Common::File *loadGlobalFile(const Common::String &filename) const;
+	Common::File *loadGlobalFile(const Common::String &filename, bool optional = false) const;
 	/**
 	 * Loads a file from RESOURCE.PAK.
 	 * @param filename File to load.
+	 * @param optional True to ignore missing file.
 	 * @return Loaded resource, or nullptr if an error occured.
 	 */
-	Common::File *loadResourceFile(const Common::String &filename) const;	
+	Common::File *loadResourceFile(const Common::String &filename, bool optional = false) const;	
 	/**
 	 * Loads a file in the game path.
 	 * @param filename File to load.

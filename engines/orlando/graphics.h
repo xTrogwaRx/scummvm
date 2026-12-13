@@ -62,7 +62,7 @@ class GraphicsManager {
 
 	OrlandoEngine *_vm;
 	Graphics::ManagedSurface *_screenBuffer;
-	Graphics::ManagedSurface *_brightnessBuffer;
+	Graphics::ManagedSurface *_outputBuffer;
 	Graphics::ManagedSurface *_uiBuffer;
 	float _brightnessValue;
 	bool _uiActive;
@@ -91,6 +91,11 @@ public:
 	 * Refreshes the screen contents with our buffer surface.
 	 */
 	void updateScreen();
+	/**
+	 * Applies the scene brightness LUT to the scene buffer.
+	 * Overlays drawn after this call (films, UI) are not affected.
+	 */
+	void applyBrightness(float brightness);
 	/** Starts drawing text and faces into the unlit UI overlay. */
 	void beginUI() { _uiActive = true; }
 	/** Finishes drawing the UI overlay. */

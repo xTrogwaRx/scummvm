@@ -1040,13 +1040,16 @@ bool Scene::run() {
 		}
 	}
 
-	// Draw scene windows
+	// Draw scene windows. Everything above this point belongs to the scene
+	// and is dimmed by BRIGHTNESS; overlays drawn below are not.
 	GraphicsManager *graphics = _vm->getGraphicsManager();
 	graphics->draw(*_background);
 	for (Common::Array<Window*>::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
 		(*i)->drawTo(graphics);
 	}
+	graphics->applyBrightness(_brightness);
 
+	// Overlays (films, faces, subtitles) must stay unaffected by BRIGHTNESS.
 	drawUI();
 
 	return true;

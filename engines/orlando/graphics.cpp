@@ -81,12 +81,12 @@ Common::Array<Common::String> wrapText(OrlandoEngine *vm, Graphics::Font *font, 
 
 const Graphics::PixelFormat GraphicsManager::kScreenFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 
-GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _brightnessBuffer(nullptr), _uiBuffer(nullptr), _brightnessValue(1.0f), _uiActive(false) {
+GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _outputBuffer(nullptr), _uiBuffer(nullptr), _brightnessValue(1.0f), _uiActive(false) {
 }
 
 GraphicsManager::~GraphicsManager() {
 	delete _uiBuffer;
-	delete _brightnessBuffer;
+	delete _outputBuffer;
 	delete _screenBuffer;
 }
 
@@ -102,68 +102,59 @@ bool GraphicsManager::setupScreen() {
 	}
 
 	_screenBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
-	_brightnessBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
+	_outputBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
 	_uiBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
 	clearUI();
 	return true;
 }
 
+void GraphicsManager::applyBrightness(float brightness) {
+	if (_screenBuffer == nullptr || brightness >= 0.999f)
+		return;
+
+	if (brightness != _brightnessValue) {
+		for (uint32 color = 0; color < 65536; color++) {
+			if (color == 0) {
+				_brightnessLut[color] = 0;
+				continue;
+			}
+
+			uint8 r, g, b;
+			kScreenFormat.colorToRGB(color, r, g, b);
+			r = (uint8)(r * brightness);
+			g = (uint8)(g * brightness);
+			b = (uint8)(b * brightness);
+
+			// The original palette dimmer keeps non-zero colors visible
+			// (FUN_00415090 / FUN_00427210).
+			if (r == 0)
+				r = 1;
+			if (g == 0)
+				g = 1;
+			if (b == 0)
+				b = 1;
+
+			_brightnessLut[color] = kScreenFormat.RGBToColor(r, g, b);
+		}
+		_brightnessValue = brightness;
+	}
+
+	uint16 *pixels = (uint16 *)_screenBuffer->getPixels();
+	const int pitch = _screenBuffer->pitch / 2;
+	for (int y = 0; y < kScreenHeight; y++) {
+		for (int x = 0; x < kScreenWidth; x++)
+			pixels[y * pitch + x] = _brightnessLut[pixels[y * pitch + x]];
+	}
+}
+
 void GraphicsManager::updateScreen() {
 	OSystem *system = _vm->_system;
-	float brightness = _vm->getScene() ? _vm->getScene()->getBrightness() : 1.0f;
-	static float lastLoggedBrightness = -1.0f;
-	if (brightness != lastLoggedBrightness) {
-		debug("GraphicsManager: brightness %f", brightness);
-		lastLoggedBrightness = brightness;
-	}
 
-	if (brightness < 0.999f && _brightnessBuffer != nullptr) {
-		if (brightness != _brightnessValue) {
-			for (uint32 color = 0; color < 65536; color++) {
-				if (color == 0) {
-					_brightnessLut[color] = 0;
-					continue;
-				}
-
-				uint8 r, g, b;
-				kScreenFormat.colorToRGB(color, r, g, b);
-				r = (uint8)(r * brightness);
-				g = (uint8)(g * brightness);
-				b = (uint8)(b * brightness);
-
-				// The original palette dimmer keeps non-zero colors visible
-				// (FUN_00415090 / FUN_00427210).
-				if (r == 0)
-					r = 1;
-				if (g == 0)
-					g = 1;
-				if (b == 0)
-					b = 1;
-
-				_brightnessLut[color] = kScreenFormat.RGBToColor(r, g, b);
-			}
-			_brightnessValue = brightness;
-		}
-
-		const uint16 *src = (const uint16 *)_screenBuffer->getPixels();
-		uint16 *dst = (uint16 *)_brightnessBuffer->getPixels();
-		const int srcPitch = _screenBuffer->pitch / 2;
-		const int dstPitch = _brightnessBuffer->pitch / 2;
-
-		for (int y = 0; y < kScreenHeight; y++) {
-			for (int x = 0; x < kScreenWidth; x++) {
-				dst[y * dstPitch + x] = _brightnessLut[src[y * srcPitch + x]];
-			}
-		}
-
-	} else {
-		_brightnessBuffer->blitFrom(*_screenBuffer);
-	}
-
+	_outputBuffer->blitFrom(*_screenBuffer);
 	if (_uiBuffer != nullptr)
-		_brightnessBuffer->transBlitFrom(*_uiBuffer, 0xf81f);
+		_outputBuffer->transBlitFrom(*_uiBuffer, 0xf81f);
 
-	system->copyRectToScreen(_brightnessBuffer->getPixels(), _brightnessBuffer->pitch, 0, 0, kScreenWidth, kScreenHeight);
+	system->copyRectToScreen(_outputBuffer->getPixels(), _outputBuffer->pitch, 0, 0, kScreenWidth, kScreenHeight);
 	system->updateScreen();
 }
 

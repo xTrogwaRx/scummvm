@@ -119,14 +119,16 @@ void GraphicsManager::applyBrightness(float brightness) {
 				continue;
 			}
 
-			uint8 r, g, b;
-			kScreenFormat.colorToRGB(color, r, g, b);
-			r = (uint8)(r * brightness);
-			g = (uint8)(g * brightness);
-			b = (uint8)(b * brightness);
+			// FUN_00415090 scales the raw RGB565 components (5/6/5),
+			// then forces zero components to 1. Do not go through 8-bit RGB:
+			// that changes rounding and the resulting colors.
+			uint16 r = (color >> 11) & 0x1f;
+			uint16 g = (color >> 5) & 0x3f;
+			uint16 b = color & 0x1f;
+			r = (uint16)(r * brightness);
+			g = (uint16)(g * brightness);
+			b = (uint16)(b * brightness);
 
-			// The original palette dimmer keeps non-zero colors visible
-			// (FUN_00415090 / FUN_00427210).
 			if (r == 0)
 				r = 1;
 			if (g == 0)
@@ -134,7 +136,7 @@ void GraphicsManager::applyBrightness(float brightness) {
 			if (b == 0)
 				b = 1;
 
-			_brightnessLut[color] = kScreenFormat.RGBToColor(r, g, b);
+			_brightnessLut[color] = (r << 11) | (g << 5) | b;
 		}
 		_brightnessValue = brightness;
 	}

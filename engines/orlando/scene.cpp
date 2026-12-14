@@ -24,6 +24,8 @@
 #include "common/file.h"
 #include "graphics/surface.h"
 
+#include <math.h>
+
 #include "orlando/scene.h"
 #include "orlando/orlando.h"
 #include "orlando/util.h"
@@ -57,6 +59,34 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
 	debug("Scene: Loading %s", id.c_str());
+}
+
+float Scene::getEffectiveBrightness() const {
+	// FUN_00415090 computes the palette brightness from the scene light
+	// sources. DAT_006df644 starts at 1000, the distance is measured from the
+	// current view origin, vertical distance is scaled by 3, and the result is
+	// brightness + (max - min) / max. If no light is closer than the maximum,
+	// DAT_0050377c is left untouched (the scene stays at its script value).
+	if (_lightSources.empty() || _brightness >= 0.999f)
+		return _brightness;
+
+	const int kMaxDistance = 1000;
+	const float kLightYScale = 3.0f;
+	int minDistance = kMaxDistance;
+
+	for (Common::Array<Common::Point>::const_iterator i = _lightSources.begin(); i != _lightSources.end(); ++i) {
+		const float dx = (float)(i->x - _scrollX);
+		const float dy = (float)i->y * kLightYScale;
+		const int distance = (int)sqrtf(dx * dx + dy * dy);
+		if (distance < minDistance)
+			minDistance = distance;
+	}
+
+	if (minDistance >= kMaxDistance)
+		return _brightness;
+
+	const float brightness = _brightness + (float)(kMaxDistance - minDistance) / kMaxDistance;
+	return CLIP<float>(brightness, 0.0f, 1.0f);
 }
 
 Scene::~Scene() {
@@ -1073,7 +1103,7 @@ bool Scene::run() {
 	for (Common::Array<Window*>::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
 		(*i)->drawTo(graphics);
 	}
-	graphics->applyBrightness(_brightness);
+	graphics->applyBrightness(getEffectiveBrightness());
 
 	// Overlays (films, faces, subtitles) must stay unaffected by BRIGHTNESS.
 	if (_activeFilm != nullptr)

@@ -181,6 +181,7 @@ public:
 	int getPerspectiveYMax() const { return _perspYMax; }
 	float getPerspectiveScale() const { return _scalePersp; }
 	float getBrightness() const { return _brightness; }
+	float getEffectiveBrightness() const;
 	void setBrightness(float brightness) { _brightness = brightness; }
 
 	Common::File *loadFile(const Common::String &filename, bool optional = false);

@@ -41,8 +41,10 @@ class ScriptInterpreter {
 	Macro *_macro;
 	uint32 _time;
 
-	/** Every tick is a 1/120th of a second, like the original counter. */
-	int ticksToMs(int ticks) { return ticks * 1000 / kGameTickRate; }
+	/** ANIMA/SETPERSONDATA delays use the original 15 ms logic timer. */
+	int logicTicksToMs(int ticks) { return ticks * kLogicTickMs; }
+	/** DONOTHING counts script-interpreter calls, i.e. main-loop frames. */
+	int frameTicksToMs(int ticks) { return ticks * kMainLoopTickMs; }
 	/** Some commands can be passed either a literal or a *VAR reference */
 	int getVarOrLiteral(const Common::String &arg) const;
 	/** Commands with a - at the end wait for the action to complete, + ignores it */
@@ -68,7 +70,7 @@ class ScriptInterpreter {
 	/**
 	 * SETPERSONDATA <id> <animSpeed> <scale> <perspectiveY> <walkSpeed>
 	 * Sets some parameters for person <id>:
-	 * <animSpeed> time between frames
+	 * <animSpeed> time between frames in 15 ms logic ticks
 	 * <scale> 0.1-1.0 scaling factor (2.0 = no perspective scaling, 3.0 = ?)
 	 * <perspectiveY> Y position to use for perspective scaling
 	 * <walkSpeed> pixels walked every tick
@@ -78,7 +80,7 @@ class ScriptInterpreter {
 	 * ANIMA <id> <dir> <delay> <mode> <rec> <+->
 	 * Starts playing animation <id>:
 	 * <dir> 0 = play forward, 1 = play backward
-	 * <delay> time between frames in ticks
+	 * <delay> time between frames in 15 ms logic ticks
 	 * <mode> 1 = play once, 2 = loop, 3 rec once, 4 rec loop, 5 flx once, 6 flx loop
 	 * <rec> record to play (optional)
 	 */
@@ -361,7 +363,7 @@ class ScriptInterpreter {
 	bool cmdSetDirWalk(const MacroCommand &cmd);
 	/**
 	 * DONOTHING <time>
-	 * Pauses this macro until <time> ticks has elapsed.
+	 * Pauses this macro for <time> main-loop frames (~10 ms each).
 	 */
 	bool cmdDoNothing(const MacroCommand &cmd);
 	/**

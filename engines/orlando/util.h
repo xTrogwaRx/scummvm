@@ -29,11 +29,19 @@
 namespace Orlando {
 
 /**
- * The original game calibrates its update counter starting at 120. On
- * systems where the refresh calibration is unavailable it keeps this
- * fallback value; all script delays are expressed in these 1/120 s ticks.
+ * The original main loop waits for two ticks of its 5 ms multimedia timer
+ * (FUN_0045be60(5) divides by 5 and waits for elapsed > 1), capping a frame
+ * at about 10 ms (~100 Hz).
  */
-static const int kGameTickRate = 120;
+static const int kMainLoopRate = 100;
+static const int kMainLoopTickMs = 1000 / kMainLoopRate;
+
+/**
+ * The original gameplay timer is a 5 ms multimedia timer callback
+ * (FUN_00426920), but its countdowns only run on every third callback.
+ * ANIMA, SETPERSONDATA, RUNINSERTION and TALK delays use these 15 ms ticks.
+ */
+static const int kLogicTickMs = 15;
 
 /**
  * Replaces the end of a string with another string.

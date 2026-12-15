@@ -1129,10 +1129,10 @@ void Scene::setTalkText(const Common::String &text, int color, int width, const 
 
 void Scene::setTalkTimer(uint32 textLength) {
 	// TALK case 0x0B: DAT_008b07f8 = strlen(text) * 3 + 200.
-	// The original decrements it once per update frame; use the original
-	// 120 Hz update rate while keeping the timer in milliseconds.
-	const uint32 frames = textLength * 3 + 200;
-	_talkEndTime = _vm->getTotalPlayTime() + frames * 1000 / kGameTickRate;
+	// FUN_00426920 decrements it every third 5 ms timer callback, so each
+	// unit lasts 15 ms.
+	const uint32 ticks = textLength * 3 + 200;
+	_talkEndTime = _vm->getTotalPlayTime() + ticks * kLogicTickMs;
 }
 
 bool Scene::isTalkTimerActive() const {

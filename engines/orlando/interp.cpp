@@ -284,7 +284,7 @@ bool ScriptInterpreter::cmdSetPersonData(const MacroCommand &cmd) {
 	if (id == "JACK")
 		delayTicks = MAX(1, delayTicks - _vm->getWalkSpeed());
 
-	int delay = ticksToMs(delayTicks);
+	int delay = logicTicksToMs(delayTicks);
 	float scale = toFloat(cmd.args[3]);
 	int perspY = toInt(cmd.args[4]);
 	int walkSpeed = toInt(cmd.args[5]);
@@ -297,7 +297,7 @@ bool ScriptInterpreter::cmdSetPersonData(const MacroCommand &cmd) {
 bool ScriptInterpreter::cmdAnima(const MacroCommand &cmd) {
 	Common::String anim = cmd.args[1];
 	bool reverse = (cmd.args[2] == "1");
-	int delay = ticksToMs(toInt(cmd.args[3]));
+	int delay = logicTicksToMs(toInt(cmd.args[3]));
 	PlayMode mode = (PlayMode)toInt(cmd.args[4]);
 	int rec = toInt(cmd.args[5]);
 	bool wait = waitUntilComplete(cmd);
@@ -1013,7 +1013,7 @@ bool ScriptInterpreter::cmdSetDirWalk(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdDoNothing(const MacroCommand &cmd) {
-	uint32 delay = ticksToMs(toInt(cmd.args[1]));
+	uint32 delay = frameTicksToMs(toInt(cmd.args[1]));
 
 	if (!_macro->isWaiting()) {
 		_macro->setTime(_time + delay);

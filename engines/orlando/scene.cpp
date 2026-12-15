@@ -1633,17 +1633,18 @@ bool Scene::run() {
 	}
 
 	// DAT_008a69b9 (cursor/face scheduler) runs until FUN_00413dc0 reaches
-	// DAT_006c6a78; that is also when the waiting TALK macro is released.
-	// The DAT_008b07f8 fallback timer only stops voice/subtitle via
-	// FUN_0040d710 (DAT_008fbb34 = 0); it does not end the cursor wait.
+	// DAT_006c6a78; that is also when the waiting TALK macro is released and
+	// when the original stops the speech channels (FUN_004030a0 and the
+	// DAT_00863244 channel cleanup in FUN_00413dc0).
+	// The DAT_008b07f8 fallback timer calls FUN_0040d710, which only destroys
+	// the talk text window and clears DAT_008fbb34: the subtitle disappears,
+	// but the voice track keeps playing until the cursor finishes.
 	if (_talkActive) {
 		if (time >= _talkCursorEndTime) {
 			if (_talkDialog != nullptr)
 				_talkDialog->skip(_vm);
 			clearTalkText();
 		} else if (_talkVisible && _talkEndTime != 0 && time >= _talkEndTime) {
-			if (_talkDialog != nullptr)
-				_talkDialog->skip(_vm);
 			_talkVisible = false;
 			_talkEndTime = 0;
 		}

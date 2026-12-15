@@ -89,6 +89,8 @@ protected:
 	Dialog *_talkDialog;
 	Common::String _dialogSpeaker;
 	uint32 _talkEndTime;
+	uint32 _talkCursorEndTime;
+	bool _talkActive;
 	int _dialogPressedOption;
 	uint32 _dialogSelectTime;
 	Common::String _talkText;
@@ -241,14 +243,15 @@ public:
 	bool isDialogActive() const { return _activeDialog != nullptr; }
 	bool playFilm(const Common::String &id, const Common::Point &pos, int mode);
 	bool isFilmActive() const;
-	void showTalkPhrase(const Common::String &text, int width, const Common::String &speaker);
-	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, char faceSide = 0, uint16 faceFill = 0);
+	void showTalkPhrase(const Common::String &text, int width, const Common::String &speaker, float speechDurationSeconds = 0.0f, float cursorFactor = 0.014f);
+	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, char faceSide = 0, uint16 faceFill = 0, uint32 talkDurationMs = 0);
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }
-	void setTalkTimer(uint32 textLength);
-	bool isTalkTimerActive() const;
+	void setTalkTimer(uint32 textLength, uint32 cursorDurationMs);
+	bool isTalkActive() const { return _talkActive; }
+	void cancelTalk();
 	void setTalkPosXY(int x, int y) { _fixedTalkPos = Common::Point(x - _scrollX, y); }
 	uint16 getFaceTextColor(char side) const;
-	void clearTalkText() { _talkVisible = false; _talkDialog = nullptr; _talkEndTime = 0; }
+	void clearTalkText();
 	Person *getPerson(const Common::String &id);
 	Area *getArea(const Common::String &id) { return _areas.getValOrDefault(id, nullptr); }
 	Insertion *getInsertion(const Common::String &id) { return _insertions.getValOrDefault(id, nullptr); }

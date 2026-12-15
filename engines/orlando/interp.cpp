@@ -426,11 +426,12 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 	}
 
 	if (!_macro->isWaiting()) {
+		_vm->getScene()->cancelTalk();
 		dialog->talk(_vm);
 		if (dialog->getOptionCount() > 0) {
 			const DialogOption &option = dialog->getOption(0);
 			const int width = option.width > 0 ? option.width : 300;
-			_vm->getScene()->showTalkPhrase(option.text, width, person);
+			_vm->getScene()->showTalkPhrase(option.text, width, person, dialog->getSpeechDuration(), 0.014f);
 			_vm->getScene()->setTalkDialog(dialog);
 		}
 		_macro->setWaiting(wait);
@@ -438,9 +439,9 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 	} else {
 		// Skip dialog
 		if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
-			dialog->skip(_vm);
+			_vm->getScene()->cancelTalk();
 		}
-		if (_vm->getScene()->isTalkTimerActive()) {
+		if (_vm->getScene()->isTalkActive()) {
 			return false;
 		} else {
 			dialog->skip(_vm);
@@ -475,9 +476,9 @@ bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {
 	if (!dialog->hasAnswer())
 		return false;
 
-	if (dialog->isTalking(_vm)) {
+	if (_vm->getScene()->isTalkActive()) {
 		if (_vm->getMouse()->getLeftButton() == kButtonReleased)
-			dialog->skip(_vm);
+			_vm->getScene()->cancelTalk();
 		return false;
 	}
 

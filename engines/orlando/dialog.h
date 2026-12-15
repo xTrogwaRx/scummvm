@@ -48,6 +48,7 @@ class Dialog {
 	Audio::SoundHandle _handle;
 	int _answer;
 	bool _answerSet;
+	float _speechDuration;
 
 public:
 	Dialog(int id);
@@ -61,6 +62,7 @@ public:
 	void load(TextParser &parser, bool multiple);
 	void talk(OrlandoEngine *vm);
 	void talkOption(OrlandoEngine *vm, int option);
+	float getSpeechDuration() const { return _speechDuration; }
 	void skip(OrlandoEngine *vm);
 	bool isTalking(OrlandoEngine *vm) const;
 };

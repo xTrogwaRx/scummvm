@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -1044,7 +1044,7 @@ void Scene::showDialog(Dialog *dialog, const Common::String &speaker) {
 		dialog->setAnswer(-1);
 }
 
-void Scene::showTalkPhrase(const Common::String &text, int width, const Common::String &speaker) {
+void Scene::showTalkPhrase(const Common::String &text, int width, const Common::String &speaker, float speechDurationSeconds, float cursorFactor) {
 	Common::Point pos;
 	Graphics::TextAlign align = Graphics::kTextAlignCenter;
 	bool bottom = false;
@@ -1100,8 +1100,20 @@ void Scene::showTalkPhrase(const Common::String &text, int width, const Common::
 		}
 	}
 
-	setTalkText(text, 2, width, pos, align, bottom, faceSide, faceFill);
-	setTalkTimer(text.size());
+	// FUN_00407750 sets DAT_008b1bdc from the voice sample count
+	// (samples / 44100.0). Without a voice, FUN_00406750 uses strlen / 10.
+	// DAT_00503790 = DAT_008b1bdc / (DAT_006c6a78 * factor) ticks per
+	// cursor step, so the cursor ends after DAT_008b1bdc / factor logic
+	// ticks regardless of the cursor table length.
+	const uint32 textLength = text.size();
+	const float durationSeconds = (speechDurationSeconds > 0.0f)
+			? speechDurationSeconds
+			: (float)textLength / 10.0f;
+	const uint32 cursorTicks = (uint32)ceilf(durationSeconds / cursorFactor);
+	const uint32 cursorDurationMs = cursorTicks * kLogicTickMs;
+
+	setTalkText(text, 2, width, pos, align, bottom, faceSide, faceFill, cursorDurationMs);
+	setTalkTimer(textLength, cursorDurationMs);
 }
 
 uint16 Scene::getFaceTextColor(char side) const {
@@ -1109,7 +1121,7 @@ uint16 Scene::getFaceTextColor(char side) const {
 	return face != nullptr ? face->getTextColor() : 0;
 }
 
-void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, char faceSide, uint16 faceFill) {
+void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, char faceSide, uint16 faceFill, uint32 talkDurationMs) {
 	_talkText = text;
 	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
 	_talkFaceFill = faceFill;
@@ -1117,9 +1129,9 @@ void Scene::setTalkText(const Common::String &text, int color, int width, const 
 	// Only the speaking portrait moves its mouth. Reset the other portrait so
 	// an earlier TALK cannot leave it animating in parallel.
 	if (_faceLeft != nullptr)
-		_faceLeft->startTalking(faceSide == 'L' ? talkLength : 0);
+		_faceLeft->startTalking(faceSide == 'L' ? talkLength : 0, faceSide == 'L' ? talkDurationMs : 0);
 	if (_faceRight != nullptr)
-		_faceRight->startTalking(faceSide == 'R' ? talkLength : 0);
+		_faceRight->startTalking(faceSide == 'R' ? talkLength : 0, faceSide == 'R' ? talkDurationMs : 0);
 	_talkWidth = width;
 	_talkPos = pos;
 	_talkAlign = align;
@@ -1127,16 +1139,34 @@ void Scene::setTalkText(const Common::String &text, int color, int width, const 
 	_talkVisible = true;
 }
 
-void Scene::setTalkTimer(uint32 textLength) {
-	// TALK case 0x0B: DAT_008b07f8 = strlen(text) * 3 + 200.
-	// FUN_00426920 decrements it every third 5 ms timer callback, so each
-	// unit lasts 15 ms.
+void Scene::setTalkTimer(uint32 textLength, uint32 cursorDurationMs) {
+	// TALK sets DAT_008b07f8 = strlen(text) * 3 + 200. FUN_00426920
+	// decrements it every third 5 ms timer callback (15 ms per unit).
+	// DAT_008a69b9 remains active after this fallback timer expires; only
+	// FUN_00413dc0 finishing the cursor unlocks the waiting TALK macro.
+	const uint32 now = _vm->getTotalPlayTime();
 	const uint32 ticks = textLength * 3 + 200;
-	_talkEndTime = _vm->getTotalPlayTime() + ticks * kLogicTickMs;
+	_talkEndTime = now + ticks * kLogicTickMs;
+	_talkCursorEndTime = now + cursorDurationMs;
+	_talkActive = true;
 }
 
-bool Scene::isTalkTimerActive() const {
-	return _talkEndTime != 0 && _vm->getTotalPlayTime() < _talkEndTime;
+void Scene::cancelTalk() {
+	if (_talkDialog != nullptr)
+		_talkDialog->skip(_vm);
+	clearTalkText();
+}
+
+void Scene::clearTalkText() {
+	_talkVisible = false;
+	_talkDialog = nullptr;
+	_talkEndTime = 0;
+	_talkCursorEndTime = 0;
+	_talkActive = false;
+	if (_faceLeft != nullptr)
+		_faceLeft->stopTalking();
+	if (_faceRight != nullptr)
+		_faceRight->stopTalking();
 }
 
 void Scene::drawUI() {
@@ -1500,8 +1530,7 @@ bool Scene::run() {
 				_vm->getMouse()->getLeftButton() == kButtonReleased) {
 			// The original lets a click cut off the current subtitle/voice,
 			// including TALK commands with the '+' (non-waiting) flag.
-			_talkDialog->skip(_vm);
-			clearTalkText();
+			cancelTalk();
 		} else if (_activeDialog != nullptr) {
 			const Common::Point mousePos = _vm->getMouse()->getPosition();
 			const ButtonState button = _vm->getMouse()->getLeftButton();
@@ -1542,11 +1571,13 @@ bool Scene::run() {
 
 				// The selected answer is spoken by the DIALOG speaker and must
 				// still be displayed as a TALK phrase while its voice plays.
-				showTalkPhrase(selected.text, width, _dialogSpeaker);
-				setTalkDialog(dialog);
-
+				// The selected-answer path uses __DAT_00502b74 (0.013), while
+				// TALK itself uses __DAT_00502b78 (0.014).
+				cancelTalk();
 				dialog->setAnswer(option);
 				dialog->talkOption(_vm, option);
+				showTalkPhrase(selected.text, width, _dialogSpeaker, dialog->getSpeechDuration(), 0.013f);
+				setTalkDialog(dialog);
 				_activeDialog = nullptr;
 				_dialogPressedOption = -1;
 				_dialogSelectTime = 0;
@@ -1601,15 +1632,20 @@ bool Scene::run() {
 			_activeFilm = nullptr;
 	}
 
-	// TALK text uses the original per-character lifetime timer, independently
-	// of whether the macro waits. When it expires, stop the voice as well.
-	if (_talkVisible) {
-		if (_talkEndTime != 0 && time >= _talkEndTime) {
+	// DAT_008a69b9 (cursor/face scheduler) runs until FUN_00413dc0 reaches
+	// DAT_006c6a78; that is also when the waiting TALK macro is released.
+	// The DAT_008b07f8 fallback timer only stops voice/subtitle via
+	// FUN_0040d710 (DAT_008fbb34 = 0); it does not end the cursor wait.
+	if (_talkActive) {
+		if (time >= _talkCursorEndTime) {
 			if (_talkDialog != nullptr)
 				_talkDialog->skip(_vm);
 			clearTalkText();
-		} else if (_talkEndTime == 0 && _talkDialog != nullptr && !_talkDialog->isTalking(_vm)) {
-			clearTalkText();
+		} else if (_talkVisible && _talkEndTime != 0 && time >= _talkEndTime) {
+			if (_talkDialog != nullptr)
+				_talkDialog->skip(_vm);
+			_talkVisible = false;
+			_talkEndTime = 0;
 		}
 	}
 

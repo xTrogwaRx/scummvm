@@ -32,7 +32,7 @@
 
 namespace Orlando {
 
-Dialog::Dialog(int id) : _id(id), _answer(0), _answerSet(false) {
+Dialog::Dialog(int id) : _id(id), _answer(0), _answerSet(false), _speechDuration(0.0f) {
 }
 
 void Dialog::load(TextParser &parser, bool multiple) {
@@ -56,12 +56,36 @@ void Dialog::talk(OrlandoEngine *vm) {
 }
 
 void Dialog::talkOption(OrlandoEngine *vm, int option) {
+	_speechDuration = 0.0f;
 	if (option < 0 || option >= (int)_options.size())
 		return;
 
+	if (vm->_mixer->isSoundHandleActive(_handle))
+		vm->_mixer->stopHandle(_handle);
+	_handle = Audio::SoundHandle();
+
 	const DialogOption &dialog = _options[option];
 	Common::File *file = vm->getScene()->loadFile(vm->getSoundManager()->getSpeech(dialog.sound));
+	if (file == nullptr)
+		return;
+
+	// FUN_00407750 reads the sample count from the S22 header and sets
+	// DAT_008b1bdc = samples / 44100.0. TALK/DIALOG use that duration to
+	// schedule the portrait/text cursor.
+	if (file->size() >= 12) {
+		file->seek(0);
+		const uint32 format = file->readUint32LE();
+		file->readUint32LE(); // compressed data size
+		const uint32 samples = file->readUint32LE();
+		file->seek(0);
+
+		if (format >= 50 && format <= 53 && samples > 0)
+			_speechDuration = (float)samples / 44100.0f;
+	}
+
 	_handle = vm->getSoundManager()->playFile(file, Audio::Mixer::kSpeechSoundType);
+	if (!vm->_mixer->isSoundHandleActive(_handle))
+		_speechDuration = 0.0f;
 }
 
 void Dialog::skip(OrlandoEngine *vm) {

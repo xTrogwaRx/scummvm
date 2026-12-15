@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _talkStartTime(0), _talkTimingStarted(false), _blinkStartTime(0), _blinkTimingStarted(false), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _talkDuration(0), _talkStartTime(0), _talkTimingStarted(false), _blinkStartTime(0), _blinkTimingStarted(false), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }
@@ -84,22 +84,32 @@ bool Face::loadFromFcc(TextParser &parser, Scene *scene) {
 	return true;
 }
 
-void Face::startTalking(uint32 length) {
+void Face::startTalking(uint32 length, uint32 durationMs) {
 	_talkCursor = 0;
 	_talkLength = length;
+	_talkDuration = durationMs;
 	_talkStartTime = 0;
 	_talkTimingStarted = false;
 	_blinkStartTime = 0;
 	_blinkTimingStarted = false;
 }
 
+void Face::stopTalking() {
+	_talkCursor = 0;
+	_talkLength = 0;
+	_talkDuration = 0;
+	_talkStartTime = 0;
+	_talkTimingStarted = false;
+}
+
 void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) {
 	if (_head != nullptr)
 		graphics->drawTransparent(*_head, pos);
 
-	// The original advances DAT_0086324e once per 33 ms dialogue update
-	// (about 30 Hz), not once per displayed frame. Driving it from the render
-	// loop made the mouth run twice as fast in non-debug builds.
+	// FUN_00413dc0 advances DAT_0086324e while the TALK/DIALOG cursor
+	// scheduler is active. The total cursor duration comes from the voice
+	// length (or the synthetic length when there is no voice) and the
+	// original 0.014/0.013 rate factors, so spread the text cursor over it.
 	static const uint32 kCursorInterval = 33;
 	if (_talkLength > 0) {
 		if (!_talkTimingStarted) {
@@ -107,7 +117,16 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 			_talkTimingStarted = true;
 		}
 
-		uint32 targetCursor = (time - _talkStartTime) / kCursorInterval;
+		uint32 targetCursor = 0;
+		if (_talkDuration > 0) {
+			const uint32 elapsed = time - _talkStartTime;
+			if (elapsed >= _talkDuration)
+				targetCursor = _talkLength;
+			else
+				targetCursor = (uint32)((uint64)elapsed * _talkLength / _talkDuration);
+		} else {
+			targetCursor = (time - _talkStartTime) / kCursorInterval;
+		}
 		if (targetCursor > _talkLength)
 			targetCursor = _talkLength;
 

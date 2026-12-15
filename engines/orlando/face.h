@@ -44,6 +44,7 @@ class Face {
 	uint16 _textColor;
 	uint32 _talkCursor;
 	uint32 _talkLength;
+	uint32 _talkDuration;
 	uint32 _talkStartTime;
 	bool _talkTimingStarted;
 	uint32 _blinkStartTime;
@@ -62,7 +63,8 @@ public:
 			const char * const *mouths, const Common::Point &eyesPos, const Common::Point &mouthPos);
 	uint16 getTextColor() const { return _textColor; }
 	void setTextColor(uint16 color) { _textColor = color; }
-	void startTalking(uint32 length);
+	void startTalking(uint32 length, uint32 durationMs = 0);
+	void stopTalking();
 	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time);
 };
 

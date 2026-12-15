@@ -574,6 +574,7 @@ bool Scene::loadCcg() {
 				Element *element = new Element(id);
 				element->setWindow(addWindow());
 				if (!element->load(parser, this)) {
+					removeWindow(element->getWindow());
 					delete element;
 					return false;
 				}
@@ -627,6 +628,7 @@ bool Scene::loadCcg() {
 				Element *element = new Element(id);
 				element->setWindow(addWindow());
 				if (!element->load(parser, this)) {
+					removeWindow(element->getWindow());
 					delete element;
 					return false;
 				}
@@ -663,15 +665,18 @@ bool Scene::loadGlobalCcg() {
 				Element *element = new Element(id);
 				element->setWindow(addWindow());
 				if (!element->load(parser, this)) {
+					removeWindow(element->getWindow());
 					delete element;
 					return false;
 				}
 				// Scene-specific elements take precedence over the global
 				// element table.
-				if (_elements.getValOrDefault(id, nullptr) != nullptr)
+				if (_elements.getValOrDefault(id, nullptr) != nullptr) {
+					removeWindow(element->getWindow());
 					delete element;
-				else
+				} else {
 					_elements[id] = element;
+				}
 			}
 		} else {
 			break;
@@ -825,6 +830,7 @@ bool Scene::loadPcs() {
 		Person *person = new Person(id);
 		person->setWindow(addWindow());
 		if (!person->load(parser, this)) {
+			removeWindow(person->getWindow());
 			delete person;
 			return false;
 		}
@@ -961,6 +967,17 @@ Window *Scene::addWindow() {
 	Window *window = new Window(Common::Rect(_background->w, _background->h), _windows.size());
 	_windows.push_back(window);
 	return window;
+}
+
+void Scene::removeWindow(Window *window) {
+	for (uint32 i = 0; i < _windows.size(); i++) {
+		if (_windows[i] == window) {
+			_windows.remove_at(i);
+			for (uint32 j = i; j < _windows.size(); j++)
+				_windows[j]->setOrder(j);
+			return;
+		}
+	}
 }
 
 void Scene::activateMacro(const Common::String &id) {

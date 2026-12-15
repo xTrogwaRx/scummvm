@@ -219,6 +219,8 @@ protected:
 	bool loadMcc();
 	/** Adds a new window to the scene. */
 	Window *addWindow();
+	/** Removes a window whose object is being discarded. */
+	void removeWindow(Window *window);
 	/** Activates a macro if it exists. */
 	void activateMacro(const Common::String &id);
 

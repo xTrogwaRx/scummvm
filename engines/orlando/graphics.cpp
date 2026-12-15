@@ -82,7 +82,7 @@ Common::Array<Common::String> wrapText(OrlandoEngine *vm, Graphics::Font *font, 
 
 const Graphics::PixelFormat GraphicsManager::kScreenFormat(2, 5, 6, 5, 0, 11, 5, 0, 0); // RGB565
 
-GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _outputBuffer(nullptr), _uiBuffer(nullptr), _brightnessValue(1.0f), _uiActive(false) {
+GraphicsManager::GraphicsManager(OrlandoEngine *vm) : _vm(vm), _screenBuffer(nullptr), _outputBuffer(nullptr), _uiBuffer(nullptr), _uiActive(false) {
 }
 
 GraphicsManager::~GraphicsManager() {
@@ -153,47 +153,6 @@ void GraphicsManager::drawShadow(const Graphics::Surface &mask, const Common::Po
 			const uint8_t r = palette[96 + ((color >> 11) & 0x1f)];
 			dst[dy * dstPitch + dx] = (uint16)((r << 11) | (g << 5) | b);
 		}
-	}
-}
-
-void GraphicsManager::applyBrightness(float brightness) {
-	if (_screenBuffer == nullptr || brightness >= 0.999f)
-		return;
-
-	if (brightness != _brightnessValue) {
-		for (uint32 color = 0; color < 65536; color++) {
-			if (color == 0) {
-				_brightnessLut[color] = 0;
-				continue;
-			}
-
-			// FUN_00415090 scales the raw RGB565 components (5/6/5),
-			// then forces zero components to 1. Do not go through 8-bit RGB:
-			// that changes rounding and the resulting colors.
-			uint16 r = (color >> 11) & 0x1f;
-			uint16 g = (color >> 5) & 0x3f;
-			uint16 b = color & 0x1f;
-			r = (uint16)(r * brightness);
-			g = (uint16)(g * brightness);
-			b = (uint16)(b * brightness);
-
-			if (r == 0)
-				r = 1;
-			if (g == 0)
-				g = 1;
-			if (b == 0)
-				b = 1;
-
-			_brightnessLut[color] = (r << 11) | (g << 5) | b;
-		}
-		_brightnessValue = brightness;
-	}
-
-	uint16 *pixels = (uint16 *)_screenBuffer->getPixels();
-	const int pitch = _screenBuffer->pitch / 2;
-	for (int y = 0; y < kScreenHeight; y++) {
-		for (int x = 0; x < kScreenWidth; x++)
-			pixels[y * pitch + x] = _brightnessLut[pixels[y * pitch + x]];
 	}
 }
 

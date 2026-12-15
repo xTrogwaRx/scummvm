@@ -29,6 +29,29 @@
 
 namespace Orlando {
 
+namespace {
+
+// FUN_0042b660/FUN_00414680 scale the raw RGB565 components of a PBM
+// palette entry (5/6/5), truncating each component and forcing zero
+// components of non-zero colors to 1.
+inline uint16 scaleBrightness(uint16 color, float brightness) {
+	uint16 r = (color >> 11) & 0x1f;
+	uint16 g = (color >> 5) & 0x3f;
+	uint16 b = color & 0x1f;
+	r = (uint16)(r * brightness);
+	g = (uint16)(g * brightness);
+	b = (uint16)(b * brightness);
+	if (r == 0)
+		r = 1;
+	if (g == 0)
+		g = 1;
+	if (b == 0)
+		b = 1;
+	return (r << 11) | (g << 5) | b;
+}
+
+} // End of anonymous namespace
+
 Window::Window(const Common::Rect &bounds, uint32 order) :
 	_surface(new Graphics::ManagedSurface(bounds.width(), bounds.height(), GraphicsManager::kScreenFormat)),
 	_clip(bounds), _pos(bounds.left, bounds.top), _visible(true), _order(order) {
@@ -42,7 +65,7 @@ void Window::setClip(const Common::Rect &clip) {
 	_clip = clip;
 }
 
-void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale) const {
+void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale, float brightness) const {
 	Common::Rect clearRect = _clip;
 	clearRect.translate(-_pos.x, -_pos.y);
 	_surface->fillRect(clearRect, 0);
@@ -52,6 +75,27 @@ void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos
 		Common::Rect destRect(surface->w * scale, surface->h * scale);
 		destRect.moveTo(pos - _pos);
 		_surface->transBlitFrom(*surface, srcRect, destRect, 0, flipped);
+
+		// The original scales the PBM palette of person/insertion frames
+		// before blitting them; raw background/element surfaces stay
+		// undarkened. Applying the same scaling to the copied sprite
+		// pixels in the window gives the same result without mutating
+		// shared frame surfaces.
+		if (brightness < 1.0f) {
+			Common::Rect brightRect = destRect;
+			brightRect.clip(Common::Rect(0, 0, _surface->w, _surface->h));
+			if (!brightRect.isEmpty()) {
+				uint16 *pixels = (uint16 *)_surface->getPixels();
+				const int pitch = _surface->pitch / 2;
+				for (int y = brightRect.top; y < brightRect.bottom; y++) {
+					uint16 *row = pixels + y * pitch;
+					for (int x = brightRect.left; x < brightRect.right; x++) {
+						if (row[x] != 0)
+							row[x] = scaleBrightness(row[x], brightness);
+					}
+				}
+			}
+		}
 	}
 }
 

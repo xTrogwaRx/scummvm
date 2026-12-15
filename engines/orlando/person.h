@@ -73,6 +73,7 @@ protected:
 	};
 
 	Common::String _id;
+	Scene *_scene;
 	Common::Array<PFrame> _framesWalk[kDirections];
 	Common::Array<WalkEffect> _walkEffects;
 	Vector2 _pos, _walk;
@@ -106,6 +107,7 @@ public:
 	bool hasShadow() const { return _shadowEnabled; }
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
 	void setPerspectiveYMin(int perspective) { _perspYMin = perspective; }
+	void setScene(Scene *scene) { _scene = scene; }
 	Window *getWindow() { return _window; }
 	void setWindow(Window *window) {
 		delete _window;

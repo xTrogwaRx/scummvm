@@ -254,7 +254,7 @@ public:
 	int getPerspectiveYMax() const { return _perspYMax; }
 	float getPerspectiveScale() const { return _scalePersp; }
 	float getBrightness() const { return _brightness; }
-	float getEffectiveBrightness() const;
+	float getPersonBrightness(float posX, float posY, float drawScale, float shadowScale) const;
 	void setBrightness(float brightness) { _brightness = brightness; }
 
 	/** Sprite-shadow commands (SETSHADOW and friends). */

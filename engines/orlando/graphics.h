@@ -64,9 +64,7 @@ class GraphicsManager {
 	Graphics::ManagedSurface *_screenBuffer;
 	Graphics::ManagedSurface *_outputBuffer;
 	Graphics::ManagedSurface *_uiBuffer;
-	float _brightnessValue;
 	bool _uiActive;
-	uint16 _brightnessLut[65536];
 
 	/** Alpha-blends a color. */
 	inline uint16 colorAlpha(uint16 color, float alpha) {
@@ -91,11 +89,6 @@ public:
 	 * Refreshes the screen contents with our buffer surface.
 	 */
 	void updateScreen();
-	/**
-	 * Applies the scene brightness LUT to the scene buffer.
-	 * Overlays drawn after this call (films, UI) are not affected.
-	 */
-	void applyBrightness(float brightness);
 	/** Applies a darkening mask (IM*.PBM) to the scene buffer. */
 	void drawFilmMask(const Graphics::Surface &mask, const Common::Point &pos);
 	/**

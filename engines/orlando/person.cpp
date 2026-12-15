@@ -35,7 +35,7 @@
 
 namespace Orlando {
 
-Person::Person(const Common::String &id) : _id(id), _window(nullptr), _ins(nullptr), _flipped(false), _dir(kDirectionS), _time(0), _delay(0),
+Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _window(nullptr), _ins(nullptr), _flipped(false), _dir(kDirectionS), _time(0), _delay(0),
 	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false) {
 }
 
@@ -52,6 +52,7 @@ Person::~Person() {
 }
 
 bool Person::load(TextParser &parser, Scene *scene) {
+	_scene = scene;
 	parser.readInt();
 	int frames = parser.readInt();
 	const int shadowType = parser.readInt();
@@ -202,7 +203,10 @@ void Person::draw(const PFrame &frame, bool flipped) {
 	if (flipped)
 		offset.x = frame.offsetXFlip;
 	Vector2 drawPos = _pos - offset * _scaleDraw;
-	_window->drawFrom(frame.surface, (Common::Point)drawPos, flipped, _scaleDraw);
+	const float brightness = (_scene != nullptr)
+		? _scene->getPersonBrightness(_pos.x, _pos.y, _scaleDraw, _shadowScale)
+		: 1.0f;
+	_window->drawFrom(frame.surface, (Common::Point)drawPos, flipped, _scaleDraw, brightness);
 	_lastDrawRect = Common::Rect((int)drawPos.x, (int)drawPos.y,
 		(int)drawPos.x + (int)(frame.surface->w * _scaleDraw),
 		(int)drawPos.y + (int)(frame.surface->h * _scaleDraw));

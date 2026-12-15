@@ -474,32 +474,30 @@ void Scene::shadowOne(const Common::String &id) {
 	_shadowOneTarget = id;
 }
 
-float Scene::getEffectiveBrightness() const {
-	// FUN_00415090 computes the palette brightness from the scene light
-	// sources. DAT_006df644 starts at 1000, the distance is measured from the
-	// current view origin, vertical distance is scaled by 3, and the result is
-	// brightness + (max - min) / max. If no light is closer than the maximum,
-	// DAT_0050377c is left untouched (the scene stays at its script value).
-	if (_lightSources.empty() || _brightness >= 0.999f)
-		return _brightness;
-
-	const int kMaxDistance = 1000;
+float Scene::getPersonBrightness(float posX, float posY, float drawScale, float shadowScale) const {
+	// FUN_0042b660 computes a separate palette brightness for every person
+	// frame and insertion frame. The light distance is measured from that
+	// person's position, vertical distance is scaled by 3, and minDistance
+	// starts at 1000. The maximum radius is drawScale * 300 * shadowScale.
+	// Only PBM/palette sprites are scaled by this value; the raw 16-bit
+	// background and element surfaces are not affected.
+	int minDistance = 1000;
 	const float kLightYScale = 3.0f;
-	int minDistance = kMaxDistance;
 
 	for (Common::Array<Common::Point>::const_iterator i = _lightSources.begin(); i != _lightSources.end(); ++i) {
-		const float dx = (float)(i->x - _scrollX);
-		const float dy = (float)i->y * kLightYScale;
-		const int distance = (int)sqrtf(dx * dx + dy * dy);
+		const int dx = (int)(posX - (float)i->x);
+		const int dy = (int)((posY - (float)i->y) * kLightYScale);
+		const int distance = (int)sqrt((double)(dx * dx + dy * dy));
 		if (distance < minDistance)
 			minDistance = distance;
 	}
 
-	if (minDistance >= kMaxDistance)
-		return _brightness;
+	const int maxDistance = (int)((double)drawScale * 300.0 * (double)shadowScale);
+	float brightness = _brightness;
+	if (minDistance < maxDistance)
+		brightness += (float)(maxDistance - minDistance) / (float)maxDistance;
 
-	const float brightness = _brightness + (float)(kMaxDistance - minDistance) / kMaxDistance;
-	return CLIP<float>(brightness, 0.0f, 1.0f);
+	return brightness;
 }
 
 Scene::~Scene() {
@@ -606,15 +604,15 @@ bool Scene::loadCcg() {
 				_textColors[i].fill = parser.readInt();
 			}
 		} else if (section == "SWIATLO") {
-			// light
+			// light sources: bare x/y pairs until the next [section]
 			while (!parser.eof()) {
-				Common::String id = parser.readString();
-				if (id.empty() || id.firstChar() == '[') {
+				Common::String x = parser.readString();
+				if (x.empty() || x.firstChar() == '[') {
 					parser.rewind();
 					break;
 				}
 
-				Common::Point light(parser.readInt(), parser.readInt());
+				Common::Point light(toInt(x), parser.readInt());
 				_lightSources.push_back(light);
 			}
 		} else if (section == "ELEMENTY") {
@@ -1384,6 +1382,9 @@ bool Scene::initialize() {
 	if (_pak == nullptr)
 		return false;
 
+	if (_vm->getJack())
+		_vm->getJack()->setScene(this);
+
 	if (!loadCcg() ||
 		!loadGlobalCcg() ||
 		!loadDcn() ||
@@ -1560,8 +1561,9 @@ bool Scene::run() {
 		}
 	}
 
-	// Draw scene windows. Everything above this point belongs to the scene
-	// and is dimmed by BRIGHTNESS; overlays drawn below are not.
+	// Draw scene windows. Person/insertion PBM frames are brightness-scaled
+	// into their own windows by Person::draw; the raw background, elements,
+	// shadows and UI overlays are not darkened.
 	GraphicsManager *graphics = _vm->getGraphicsManager();
 	graphics->draw(*_background);
 	// The original advances shadow fade/animation counters with its scene
@@ -1572,9 +1574,8 @@ bool Scene::run() {
 	for (Common::Array<Window*>::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
 		(*i)->drawTo(graphics);
 	}
-	graphics->applyBrightness(getEffectiveBrightness());
 
-	// Overlays (films, faces, subtitles) must stay unaffected by BRIGHTNESS.
+	// Overlays (films, faces, subtitles) stay unaffected by scene brightness.
 	if (_activeFilm != nullptr)
 		_activeFilm->draw(graphics);
 

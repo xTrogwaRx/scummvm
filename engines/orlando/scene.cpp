@@ -1144,8 +1144,11 @@ void Scene::setTalkTimer(uint32 textLength, uint32 cursorDurationMs) {
 	// decrements it every third 5 ms timer callback (15 ms per unit).
 	// DAT_008a69b9 remains active after this fallback timer expires; only
 	// FUN_00413dc0 finishing the cursor unlocks the waiting TALK macro.
+	// Russian localisation needs a longer subtitle fallback timer; keep
+	// the original English multiplier for the other versions.
 	const uint32 now = _vm->getTotalPlayTime();
-	const uint32 ticks = textLength * 3 + 200;
+	const uint32 ticksPerChar = _vm->isVersionRU() ? 4 : 3;
+	const uint32 ticks = textLength * ticksPerChar + 200;
 	_talkEndTime = now + ticks * kLogicTickMs;
 	_talkCursorEndTime = now + cursorDurationMs;
 	_talkActive = true;

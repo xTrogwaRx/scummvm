@@ -52,6 +52,13 @@ class ResourceManager {
 	 * JackOrlando.exe itself.
 	 */
 	Graphics::Font *loadRussianFont() const;
+	/**
+	 * Loads the English font embedded in the Director's Cut executable.
+	 * The original renderer uses the metric/bitmap tables at DAT_0050df68
+	 * directly, not the JACK.FNT copy in RESOURCE.PAK (their space width and
+	 * a few punctuation glyph mappings differ).
+	 */
+	Graphics::Font *loadEnglishFont() const;
 
 public:
 	ResourceManager(OrlandoEngine *vm);

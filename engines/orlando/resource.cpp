@@ -62,6 +62,10 @@ bool ResourceManager::loadCommonResources() {
 		_font = loadRussianFont();
 		if (_font == nullptr)
 			warning("ResourceManager: Failed to load the embedded Russian font, falling back to JACK.FNT");
+	} else if (_vm->isVersionDC()) {
+		_font = loadEnglishFont();
+		if (_font == nullptr)
+			warning("ResourceManager: Failed to load the embedded English font, falling back to JACK.FNT");
 	}
 
 	if (_font == nullptr) {
@@ -105,6 +109,65 @@ Graphics::Font *ResourceManager::loadRussianFont() const {
 
 	exe.seek(kFontOffset);
 	if (exe.read(fontData, kFontSize) != kFontSize) {
+		free(fontData);
+		return nullptr;
+	}
+
+	return new Font(new Common::MemoryReadStream(fontData, kFontSize, DisposeAfterUse::YES));
+}
+
+namespace {
+
+bool isValidFontData(const byte *data, uint32 size) {
+	if (size < 256 * 4)
+		return false;
+	for (uint i = 0; i < 256; i++) {
+		const uint16 offset = data[i * 4] | (data[i * 4 + 1] << 8);
+		const uint32 width = data[i * 4 + 2];
+		const uint32 height = data[i * 4 + 3];
+		if (offset > size || width * height > size - offset)
+			return false;
+	}
+	return true;
+}
+
+} // End of anonymous namespace
+
+Graphics::Font *ResourceManager::loadEnglishFont() const {
+	// English Director's Cut executable: the first embedded font table
+	// (DAT_0050df68, 19px height) starts at file offset 0x10DF68. The second
+	// table (DAT_005178a0, 12px height) starts at 0x1178a0.
+	static const uint32 kFontOffset = 0x10DF68;
+	static const uint32 kFontSize = 0x1178A0 - 0x10DF68;
+
+	Common::FSNode gameDir(Common::Path(ConfMan.get("path")));
+	Common::FSNode exeNode = gameDir.getChild("JackOrlando.exe");
+	if (!exeNode.exists())
+		return nullptr;
+
+	Common::File exe;
+	if (!exe.open(exeNode)) {
+		warning("ResourceManager: Could not open %s for the embedded English font", exeNode.getPath().toString().c_str());
+		return nullptr;
+	}
+
+	if (exe.size() < kFontOffset + kFontSize) {
+		warning("ResourceManager: %s is too small for the embedded English font", exeNode.getPath().toString().c_str());
+		return nullptr;
+	}
+
+	byte *fontData = (byte *)malloc(kFontSize);
+	if (fontData == nullptr)
+		return nullptr;
+
+	exe.seek(kFontOffset);
+	if (exe.read(fontData, kFontSize) != kFontSize) {
+		free(fontData);
+		return nullptr;
+	}
+
+	if (!isValidFontData(fontData, kFontSize)) {
+		warning("ResourceManager: Invalid embedded English font data in %s", exeNode.getPath().toString().c_str());
 		free(fontData);
 		return nullptr;
 	}

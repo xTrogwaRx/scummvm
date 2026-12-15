@@ -184,9 +184,29 @@ void GraphicsManager::drawShadow(const Graphics::Surface &mask, const Common::Po
 	}
 }
 
+static int maskBlendChannel(int oldValue, int targetValue, int alpha) {
+	// FUN_0046f650 uses precomputed tables equivalent to rounding
+	// (target - old) * alpha / 32 to nearest, with ties to even.
+	const int value = (targetValue - oldValue) * alpha;
+	const int sign = value < 0 ? -1 : 1;
+	const int magnitude = value < 0 ? -value : value;
+	int result = magnitude / 32;
+	const int remainder = magnitude % 32;
+	if (remainder > 16 || (remainder == 16 && (result & 1)))
+		result++;
+	return oldValue + sign * result;
+}
+
 void GraphicsManager::drawFilmMask(const Graphics::Surface &mask, const Common::Point &pos) {
 	if (_screenBuffer == nullptr)
 		return;
+
+	// FUN_0040f3f0 / FUN_0046f650: the mask PBM palette stores an alpha
+	// value in its low 5 bits and blends the captured screen rectangle
+	// toward FUN_0047d520(0xffff, 0, 1.5f) == 0x39e7.
+	static const int kMaskTargetRed = (0x39e7 >> 11) & 0x1f;
+	static const int kMaskTargetGreen = (0x39e7 >> 5) & 0x3f;
+	static const int kMaskTargetBlue = 0x39e7 & 0x1f;
 
 	const int width = _screenBuffer->w;
 	const int height = _screenBuffer->h;
@@ -201,24 +221,18 @@ void GraphicsManager::drawFilmMask(const Graphics::Surface &mask, const Common::
 			continue;
 		for (int x = 0; x < mask.w; x++) {
 			const uint16 m = maskPixels[y * maskPitch + x];
-			if (m == 0)
+			const int alpha = m & 0x1f;
+			if (alpha == 0)
 				continue;
 			const int sx = pos.x + x;
 			if (sx < 0 || sx >= width)
 				continue;
 
-			uint8 mr, mg, mb;
-			kScreenFormat.colorToRGB(m, mr, mg, mb);
-			const float alpha = (mr + mg + mb) * (1.0f / (3.0f * 255.0f)) * 0.25f;
-			if (alpha <= 0.0f)
-				continue;
-
-			uint8 r, g, b;
-			kScreenFormat.colorToRGB(screen[sy * screenPitch + sx], r, g, b);
-			r = (uint8)(r * (1.0f - alpha));
-			g = (uint8)(g * (1.0f - alpha));
-			b = (uint8)(b * (1.0f - alpha));
-			screen[sy * screenPitch + sx] = kScreenFormat.RGBToColor(r, g, b);
+			const uint16 color = screen[sy * screenPitch + sx];
+			const int r = maskBlendChannel((color >> 11) & 0x1f, kMaskTargetRed, alpha);
+			const int g = maskBlendChannel((color >> 5) & 0x3f, kMaskTargetGreen, alpha);
+			const int b = maskBlendChannel(color & 0x1f, kMaskTargetBlue, alpha);
+			screen[sy * screenPitch + sx] = (uint16)((r << 11) | (g << 5) | b);
 		}
 	}
 }

@@ -74,10 +74,32 @@ bool Film::load(TextParser &parser, Scene *scene) {
 	if (_frames.empty())
 		return false;
 
-	// The original selects a pre-rendered border mask by frame width.
+	// The original selects a pre-rendered border mask by frame width
+	// (FUN_0040f3f0 switch): 310 and 316 both use IM312.PBM.
 	const int width = _frames[0]->w;
-	Common::String maskName = Common::String::format("IM%d.PBM", width);
-	_mask = scene->loadSurface(maskName, 8);
+	const char *maskName = nullptr;
+	switch (width) {
+	case 240:
+		maskName = "IM240.PBM";
+		break;
+	case 260:
+		maskName = "IM260.PBM";
+		break;
+	case 280:
+		maskName = "IM280.PBM";
+		break;
+	case 300:
+		maskName = "IM300.PBM";
+		break;
+	case 310:
+	case 316:
+		maskName = "IM312.PBM";
+		break;
+	default:
+		break;
+	}
+	if (maskName != nullptr)
+		_mask = scene->loadSurface(maskName, 8);
 	return true;
 }
 
@@ -116,10 +138,14 @@ void Film::update(uint32 time) {
 }
 
 static Common::Point centeredFilmPosition(const Common::Point &center, int width, int height) {
+	// FUN_0040f3f0 clamps the frame top-left to 6..(640-width-10) and
+	// 6..(480-height-10).
 	int x = center.x - width / 2;
 	int y = center.y - height / 2;
-	x = MAX<int>(0, MIN<int>(x, 640 - width));
-	y = MAX<int>(0, MIN<int>(y, 480 - height));
+	const int maxX = MAX<int>(6, 640 - width - 10);
+	const int maxY = MAX<int>(6, 480 - height - 10);
+	x = MAX<int>(6, MIN<int>(x, maxX));
+	y = MAX<int>(6, MIN<int>(y, maxY));
 	return Common::Point(x, y);
 }
 

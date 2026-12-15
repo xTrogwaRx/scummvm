@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -1004,18 +1004,28 @@ void Scene::showFace(const Common::String &id, char side) {
 		return;
 	}
 
-	if (side == 'L')
+	if (side == 'L') {
 		_faceLeft = face;
-	else if (side == 'R')
+		_leftBlinkActive = false;
+		_leftBlinkStep = 0;
+	} else if (side == 'R') {
 		_faceRight = face;
+		_rightBlinkActive = false;
+		_rightBlinkStep = 0;
+	}
 	face->startTalking(0);
 }
 
 void Scene::hideFace(char side) {
-	if (side == 'L')
+	if (side == 'L') {
 		_faceLeft = nullptr;
-	else if (side == 'R')
+		_leftBlinkActive = false;
+		_leftBlinkStep = 0;
+	} else if (side == 'R') {
 		_faceRight = nullptr;
+		_rightBlinkActive = false;
+		_rightBlinkStep = 0;
+	}
 }
 
 bool Scene::playFilm(const Common::String &id, const Common::Point &pos, int mode) {
@@ -1112,6 +1122,10 @@ void Scene::showTalkPhrase(const Common::String &text, int width, const Common::
 	const uint32 cursorTicks = (uint32)ceilf(durationSeconds / cursorFactor);
 	const uint32 cursorDurationMs = cursorTicks * kLogicTickMs;
 
+	// FUN_00413cc0 marks the active portrait side: RIGHT gets 'R'; LEFT,
+	// person, JACK and POS all get 'L'. While that side is marked, b660
+	// skips its idle-frame blink branch because FUN_00413dc0 drives it.
+	_talkFaceSide = (speaker == "RIGHT") ? 'R' : 'L';
 	setTalkText(text, 2, width, pos, align, bottom, faceSide, faceFill, cursorDurationMs);
 	setTalkTimer(textLength, cursorDurationMs);
 }
@@ -1166,6 +1180,7 @@ void Scene::clearTalkText() {
 	_talkEndTime = 0;
 	_talkCursorEndTime = 0;
 	_talkActive = false;
+	_talkFaceSide = 0;
 	if (_faceLeft != nullptr)
 		_faceLeft->stopTalking();
 	if (_faceRight != nullptr)
@@ -1183,14 +1198,48 @@ void Scene::drawUI() {
 	graphics->clearUI();
 	graphics->beginUI();
 
+	// b660's idle blink branches (DAT_00524e66 for the left face modulo
+	// 150, DAT_00524e6c for the right face modulo 160). Each blink runs for
+	// 25 frames and cycles DAT_005036c4 [0,1,2,1,0]. A side marked by
+	// FUN_00413cc0 is skipped here while its talking blink comes from
+	// FUN_00413dc0's cursor.
+	static const byte kBlinkSequence[] = { 0, 1, 2, 1, 0 };
+	static const uint32 kLeftBlinkInterval = 150;
+	static const uint32 kRightBlinkInterval = 160;
+	static const uint8 kBlinkDuration = 25;
+	const uint32 blinkCounter = _vm->getBlinkFrameCounter();
+
+	int leftEyeFrame = 0;
 	if (_faceLeft != nullptr) {
+		if (blinkCounter % kLeftBlinkInterval == 0) {
+			_leftBlinkActive = true;
+			_leftBlinkStep = 0;
+		}
+		if (_leftBlinkActive && _talkFaceSide != 'L') {
+			leftEyeFrame = kBlinkSequence[_leftBlinkStep % ARRAYSIZE(kBlinkSequence)];
+			_leftBlinkStep++;
+			if (_leftBlinkStep == kBlinkDuration)
+				_leftBlinkActive = false;
+		}
 		graphics->drawBevelRect(Common::Rect(Common::Point(2, kFaceY), kFaceSize, kFaceSize), 0.5f, 2);
-		_faceLeft->draw(graphics, Common::Point(2 + 2, kFaceY + 2), time);
+		_faceLeft->draw(graphics, Common::Point(2 + 2, kFaceY + 2), time, leftEyeFrame);
 	}
+
+	int rightEyeFrame = 0;
 	if (_faceRight != nullptr) {
+		if (blinkCounter % kRightBlinkInterval == 0) {
+			_rightBlinkActive = true;
+			_rightBlinkStep = 0;
+		}
+		if (_rightBlinkActive && _talkFaceSide != 'R') {
+			rightEyeFrame = kBlinkSequence[_rightBlinkStep % ARRAYSIZE(kBlinkSequence)];
+			_rightBlinkStep++;
+			if (_rightBlinkStep == kBlinkDuration)
+				_rightBlinkActive = false;
+		}
 		const int faceX = kScreenWidth - kFaceSize - 2;
 		graphics->drawBevelRect(Common::Rect(Common::Point(faceX, kFaceY), kFaceSize, kFaceSize), 0.5f, 2);
-		_faceRight->draw(graphics, Common::Point(faceX + 2, kFaceY + 2), time);
+		_faceRight->draw(graphics, Common::Point(faceX + 2, kFaceY + 2), time, rightEyeFrame);
 	}
 
 	if (_talkVisible && !_talkText.empty()) {
@@ -1511,6 +1560,10 @@ bool Scene::initialize() {
 
 bool Scene::run() {
 	uint32 time = _vm->getTotalPlayTime();
+
+	// b660 increments DAT_00524e66/DAT_00524e6c once per main-loop frame,
+	// before its portrait blink branches run.
+	_vm->advanceBlinkFrameCounter();
 
 	// Run commands
 	bool locked = false;

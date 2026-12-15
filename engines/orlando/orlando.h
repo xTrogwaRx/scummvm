@@ -52,6 +52,7 @@ class OrlandoEngine : public Engine {
 	Scene *_scene, *_newScene;
 	Common::HashMap<Common::String, int> _vars;
 	Jack *_jack;
+	uint32 _blinkFrameCounter;
 
 	void debugScenes();
 public:
@@ -70,6 +71,8 @@ public:
 	Scene *getScene() { return _scene; }
 	int &getVariable(const Common::String &id) { return _vars[id]; }
 	Jack *getJack() { return _jack; }
+	uint32 getBlinkFrameCounter() const { return _blinkFrameCounter; }
+	void advanceBlinkFrameCounter() { _blinkFrameCounter++; }
 	int getWalkSpeed() const;
 
 	// Detection related functions

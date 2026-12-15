@@ -91,6 +91,11 @@ protected:
 	uint32 _talkEndTime;
 	uint32 _talkCursorEndTime;
 	bool _talkActive;
+	char _talkFaceSide;
+	bool _leftBlinkActive;
+	bool _rightBlinkActive;
+	uint8 _leftBlinkStep;
+	uint8 _rightBlinkStep;
 	int _dialogPressedOption;
 	uint32 _dialogSelectTime;
 	Common::String _talkText;

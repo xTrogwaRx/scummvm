@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _talkDuration(0), _talkStartTime(0), _talkTimingStarted(false), _blinkStartTime(0), _blinkTimingStarted(false), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _talkDuration(0), _talkStartTime(0), _talkTimingStarted(false), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }
@@ -90,8 +90,6 @@ void Face::startTalking(uint32 length, uint32 durationMs) {
 	_talkDuration = durationMs;
 	_talkStartTime = 0;
 	_talkTimingStarted = false;
-	_blinkStartTime = 0;
-	_blinkTimingStarted = false;
 }
 
 void Face::stopTalking() {
@@ -102,7 +100,7 @@ void Face::stopTalking() {
 	_talkTimingStarted = false;
 }
 
-void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time) {
+void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame) {
 	if (_head != nullptr)
 		graphics->drawTransparent(*_head, pos);
 
@@ -134,23 +132,16 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 			_talkCursor++;
 	}
 
-	// DAT_005036c4 is a five-step blink. The original normally triggers it
-	// from the dialogue cursor; making it time-based also keeps portraits
-	// blinking while a dialogue menu or a paused talk is on screen.
-	static const byte kBlinkSequence[] = { 0, 1, 0, 1, 2 };
-	static const uint32 kBlinkInterval = 100 * 33;
-	static const uint32 kBlinkFrameTime = 33;
-	if (!_blinkTimingStarted) {
-		_blinkStartTime = time;
-		_blinkTimingStarted = true;
-	} else if (time - _blinkStartTime >= kBlinkInterval) {
-		_blinkStartTime = time;
+	// DAT_005036c4 is the original five-step blink sequence [0,1,2,1,0].
+	// Non-talking portraits blink from Scene's per-side frame counters;
+	// the talking portrait's blink is driven by FUN_00413dc0, which triggers
+	// at DAT_0086324e % 100 == 0 and lasts five cursor steps.
+	static const byte kBlinkSequence[] = { 0, 1, 2, 1, 0 };
+	int eyeFrame = idleEyeFrame;
+	if (_talkLength > 0) {
+		const uint32 blinkPhase = _talkCursor % 100;
+		eyeFrame = (blinkPhase < ARRAYSIZE(kBlinkSequence)) ? kBlinkSequence[blinkPhase] : 0;
 	}
-
-	int eyeFrame = 0;
-	const uint32 blinkStep = (time - _blinkStartTime) / kBlinkFrameTime;
-	if (blinkStep < ARRAYSIZE(kBlinkSequence))
-		eyeFrame = kBlinkSequence[blinkStep];
 
 	if (_eyes[0] != nullptr)
 		graphics->drawTransparent(*_eyes[eyeFrame], pos + _eyesPos);

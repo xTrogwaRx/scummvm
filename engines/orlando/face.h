@@ -47,8 +47,6 @@ class Face {
 	uint32 _talkDuration;
 	uint32 _talkStartTime;
 	bool _talkTimingStarted;
-	uint32 _blinkStartTime;
-	bool _blinkTimingStarted;
 	Graphics::Surface *_head;
 	Common::Point _eyesPos;
 	Graphics::Surface *_eyes[3];
@@ -65,7 +63,7 @@ public:
 	void setTextColor(uint16 color) { _textColor = color; }
 	void startTalking(uint32 length, uint32 durationMs = 0);
 	void stopTalking();
-	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time);
+	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame = 0);
 };
 
 } // End of namespace Orlando

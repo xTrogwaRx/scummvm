@@ -212,6 +212,7 @@ class ScriptInterpreter {
 	 * Changes an element's position.
 	 */
 	bool cmdSetPositionE(const MacroCommand &cmd);
+	bool cmdSetPosXY(const MacroCommand &cmd);
 	/**
 	 * BRIGHTNESS <value>
 	 * Sets the scene brightness multiplier.

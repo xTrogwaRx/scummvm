@@ -38,43 +38,71 @@
 #include "orlando/resource.h"
 #include "orlando/mouse.h"
 #include "orlando/scene.h"
+#include "orlando/font.h"
 
 namespace Orlando {
 
 namespace {
 
-// Original FUN_0040c8e0 advances each wrapped line by 0x18 pixels.
+// Original FUN_0040c8e0 advances each wrapped line by 0x18 pixels and uses
+// a 25-pixel-high text surface per line.
 static const int kTextLineHeight = 24;
+static const int kTextLineBoxHeight = 25;
+static const int kMaxTextLines = 5;
+
+// Text bytes are font glyph indices directly in both versions: English uses
+// ASCII byte values, Russian uses the keyboard-layout byte values.
+Common::U32String toGlyphString(const Common::String &text) {
+	Common::U32String glyphs;
+	for (uint i = 0; i < text.size(); i++)
+		glyphs += (Common::U32String::value_type)(byte)text[i];
+	return glyphs;
+}
 
 /**
- * Wraps a line of text using the engine font. The Russian releases use
- * one byte per glyph instead of UTF-8, so their text is converted to raw
- * font indices for measurement and back to bytes for drawing.
+ * Original FUN_0040cea0/FUN_0040c8e0 word wrapping. Words stay on a line while
+ * the measured width (including its trailing space) is strictly less than the
+ * text box width; at most five lines are drawn.
  */
-Common::Array<Common::String> wrapText(OrlandoEngine *vm, Graphics::Font *font, const Common::String &text, int width) {
-	Common::Array<Common::String> lines;
-	if (font == nullptr)
+Common::Array<Common::U32String> wrapGlyphText(Font *font, const Common::U32String &text, int maxWidth) {
+	Common::Array<Common::U32String> lines;
+	if (text.empty() || font == nullptr || maxWidth <= 0)
 		return lines;
 
-	if (!vm->isVersionRU()) {
-		font->wordWrapText(text, width, lines);
-		return lines;
+	Common::U32String current;
+	uint pos = 0;
+	int lineIndex = 0;
+	while (pos < text.size() && lineIndex < kMaxTextLines) {
+		uint space = pos;
+		while (space < text.size() && text[space] != ' ')
+			space++;
+		const bool hasNextWord = space < text.size();
+		const Common::U32String chunk = text.substr(pos, hasNextWord ? space - pos + 1 : text.size() - pos);
+		const Common::U32String candidate = current + chunk;
+
+		if (!hasNextWord) {
+			current = candidate;
+			pos = text.size();
+			break;
+		}
+
+		if (font->measureText(candidate) < maxWidth || current.empty()) {
+			current = candidate;
+			pos = space + 1;
+		} else {
+			while (!current.empty() && current.lastChar() == ' ')
+				current.deleteLastChar();
+			lines.push_back(current);
+			current.clear();
+			lineIndex++;
+		}
 	}
 
-	Common::U32String raw;
-	for (uint i = 0; i < text.size(); i++)
-		raw += (Common::U32String::value_type)(byte)text[i];
-
-	Common::Array<Common::U32String> rawLines;
-	font->wordWrapText(raw, width, rawLines);
-
-	for (uint i = 0; i < rawLines.size(); i++) {
-		Common::String line;
-		for (uint j = 0; j < rawLines[i].size(); j++)
-			line += (char)(byte)rawLines[i][j];
-		lines.push_back(line);
+	if (!current.empty()) {
+		while (!current.empty() && current.lastChar() == ' ')
+			current.deleteLastChar();
+		lines.push_back(current);
 	}
-
 	return lines;
 }
 
@@ -271,44 +299,106 @@ void GraphicsManager::drawTransparent(const Graphics::Surface &surface, const Co
 	dst->transBlitFrom(surface, srcRect, destRect, 0, flipped);
 }
 
-void GraphicsManager::drawText(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
-	Graphics::Font *font = _vm->getResourceManager()->getFont();
-	Graphics::ManagedSurface *dst = _uiActive && _uiBuffer != nullptr ? _uiBuffer : _screenBuffer;
+void GraphicsManager::drawTextLines(const Common::Array<Common::U32String> &lines, int boxLeft, int boxTop,
+		int width, uint32 color, Graphics::TextAlign align) {
+	if (lines.empty() || width <= 0 || _screenBuffer == nullptr)
+		return;
 
-	if (_vm->isVersionRU()) {
-		// The Russian releases store text in a keyboard-layout/Cyrillic
-		// byte encoding, and their embedded font maps each byte value to
-		// a glyph.  Bypass UTF-8 decoding and draw the bytes one by one.
-		Common::U32String raw;
-		for (uint i = 0; i < text.size(); i++)
-			raw += (Common::U32String::value_type)(byte)text[i];
-		font->drawString(dst, raw, pos.x, pos.y, width, color.toUint(), align);
-	} else {
-		font->drawString(dst, text, pos.x, pos.y, width, color.toUint(), align);
+	Graphics::Font *baseFont = _vm->getResourceManager()->getFont();
+	if (baseFont == nullptr)
+		return;
+	Font *font = static_cast<Font *>(baseFont);
+
+	Graphics::ManagedSurface *target = (_uiActive && _uiBuffer != nullptr) ? _uiBuffer : _screenBuffer;
+	Graphics::Surface *dst = target->surfacePtr();
+	const uint16 *screenPixels = (const uint16 *)_screenBuffer->getPixels();
+	const int screenPitch = _screenBuffer->pitch / 2;
+	const uint16 *uiPixels = (_uiActive && _uiBuffer != nullptr) ? (const uint16 *)_uiBuffer->getPixels() : nullptr;
+	const int uiPitch = uiPixels != nullptr ? _uiBuffer->pitch / 2 : 0;
+	static const uint16 kUiTransparent = 0xf81f;
+
+	const int blockHeight = (int)lines.size() * kTextLineBoxHeight;
+	Common::Array<uint16> background;
+	background.resize((uint)(width * blockHeight));
+	for (int y = 0; y < blockHeight; y++) {
+		const int sy = boxTop + y;
+		for (int x = 0; x < width; x++) {
+			const int sx = boxLeft + x;
+			uint16 colorValue = 0;
+			if (sx >= 0 && sx < kScreenWidth && sy >= 0 && sy < kScreenHeight) {
+				colorValue = screenPixels[sy * screenPitch + sx];
+				if (uiPixels != nullptr) {
+					const uint16 uiColor = uiPixels[sy * uiPitch + sx];
+					if (uiColor != kUiTransparent)
+						colorValue = uiColor;
+				}
+			}
+			background[y * width + x] = colorValue;
+		}
 	}
+
+	// FUN_0040c8e0 draws each line's shadow first, then the foreground text.
+	for (uint i = 0; i < lines.size(); i++) {
+		const Common::U32String &line = lines[i];
+		const int lineWidth = font->measureText(line);
+		int lineX = boxLeft;
+		if (align == Graphics::kTextAlignCenter)
+			lineX = boxLeft + (width - lineWidth) / 2;
+		else if (align == Graphics::kTextAlignRight)
+			lineX = boxLeft + width - lineWidth;
+		const int lineY = boxTop + (int)i * kTextLineHeight;
+		font->drawTextShadow(dst, line, lineX, lineY, background.data(), width, width, blockHeight,
+			boxLeft, boxTop);
+		font->drawText(dst, line, lineX, lineY, color);
+	}
+}
+
+void GraphicsManager::drawText(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
+	Common::Array<Common::U32String> lines;
+	lines.push_back(toGlyphString(text));
+	drawTextLines(lines, pos.x, pos.y, width, color.toUint(), align);
 }
 
 void GraphicsManager::drawTextWrapped(const Common::String &text, const Common::Point &pos, int width, const TextColor &color, Graphics::TextAlign align) {
-	Graphics::Font *font = _vm->getResourceManager()->getFont();
-	if (font == nullptr) {
-		drawText(text, pos, width, color, align);
+	Graphics::Font *baseFont = _vm->getResourceManager()->getFont();
+	if (baseFont == nullptr)
 		return;
-	}
-
-	Common::Array<Common::String> lines = wrapText(_vm, font, text, width);
-	for (uint i = 0; i < lines.size(); i++)
-		drawText(lines[i], Common::Point(pos.x, pos.y + i * kTextLineHeight), width, color, align);
+	Font *font = static_cast<Font *>(baseFont);
+	Common::Array<Common::U32String> lines = wrapGlyphText(font, toGlyphString(text), width);
+	int topY = pos.y;
+	const int advance = (int)lines.size() * kTextLineHeight;
+	if (topY < 0)
+		topY = 1;
+	else if (topY + advance > kScreenHeight - 1)
+		topY = (kScreenHeight - 1) - advance;
+	drawTextLines(lines, pos.x, topY, width, color.toUint(), align);
 }
 
 void GraphicsManager::drawTextBottom(const Common::String &text, int centerX, int bottomY, int width, const TextColor &color, Graphics::TextAlign align) {
-	Graphics::Font *font = _vm->getResourceManager()->getFont();
-	if (font == nullptr)
+	Graphics::Font *baseFont = _vm->getResourceManager()->getFont();
+	if (baseFont == nullptr)
 		return;
+	Font *font = static_cast<Font *>(baseFont);
+	Common::Array<Common::U32String> lines = wrapGlyphText(font, toGlyphString(text), width);
 
-	Common::Array<Common::String> lines = wrapText(_vm, font, text, width);
-	const int top = bottomY - lines.size() * kTextLineHeight;
-	for (uint i = 0; i < lines.size(); i++)
-		drawText(lines[i], Common::Point(centerX - width / 2, top + i * kTextLineHeight), width, color, align);
+	const int halfWidth = width / 2;
+	int left = centerX - halfWidth;
+	if (left < 0) {
+		centerX = 1 + halfWidth;
+		left = centerX - halfWidth;
+	} else if (centerX + halfWidth > kScreenWidth) {
+		centerX = (kScreenWidth - 1) - halfWidth;
+		left = centerX - halfWidth;
+	}
+
+	const int advance = (int)lines.size() * kTextLineHeight;
+	int anchorY = bottomY;
+	if (anchorY - advance < 0)
+		anchorY = 1;
+	else if (anchorY > kScreenHeight - 1)
+		anchorY = (kScreenHeight - 1) - advance;
+	const int topY = anchorY - advance;
+	drawTextLines(lines, left, topY, width, color.toUint(), align);
 }
 
 void GraphicsManager::drawBevelRect(const Common::Rect &rect, float shadow, int bevel) {

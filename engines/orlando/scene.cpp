@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -1052,21 +1052,44 @@ void Scene::showTalkPhrase(const Common::String &text, int width, const Common::
 	uint16 faceFill = 0;
 
 	if (speaker == "LEFT") {
-		pos = Common::Point(0, 140);
+		// FUN_0040d1f0: centered on the left screen edge, clamped to x = 1.
+		const int halfWidth = width / 2;
+		int left = -halfWidth;
+		if (left < 0)
+			left = 1;
+		pos = Common::Point(left, 140);
 		faceSide = 'L';
 		faceFill = getFaceTextColor('L');
 	} else if (speaker == "RIGHT") {
-		pos = Common::Point(640 - width, 140);
+		// FUN_0040d1f0: centered on the right screen edge, clamped to x =
+		// 639 - 2*(width/2), matching the original integer arithmetic.
+		const int halfWidth = width / 2;
+		int left = 640 - halfWidth;
+		if (left < 0)
+			left = 1;
+		else if (640 + halfWidth > 640)
+			left = 639 - 2 * halfWidth;
+		pos = Common::Point(left, 140);
+		// Note: the original FUN_0040d1f0 always clamps a right-edge call to
+		// 639 - 2 * (width / 2) for any positive width.
 		faceSide = 'R';
 		faceFill = getFaceTextColor('R');
 	} else if (speaker == "POS") {
-		pos = Common::Point((640 - width) / 2, 140);
+		// FUN_0040d450 using the last SETPOSXY anchor (DAT_00503688/8a).
+		pos = _fixedTalkPos;
+		bottom = true;
 	} else {
 		Person *person = getPerson(speaker);
 		if (person != nullptr) {
-			const Common::Rect bounds = person->getDrawRect();
+			// The original TALK reads the surface descriptor updated by the
+			// last sprite blit (FUN_00477b70), so use the last drawn frame
+			// rectangle rather than the current walk-frame calculation. This
+			// also accounts for active insertion frames.
+			Common::Rect bounds = person->getLastDrawRect();
+			if (bounds.width() <= 0 || bounds.height() <= 0)
+				bounds = person->getDrawRect();
 			if (bounds.width() > 0 && bounds.height() > 0) {
-				pos = Common::Point((bounds.left + bounds.right) / 2, bounds.top - 10);
+				pos = Common::Point(bounds.left + bounds.width() / 2, bounds.top - 10);
 				bottom = true;
 			} else {
 				pos = Common::Point((int)person->getPosition().x, (int)person->getPosition().y - 100);

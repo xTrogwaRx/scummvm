@@ -23,6 +23,8 @@
 #ifndef ORLANDO_GRAPHICS_H
 #define ORLANDO_GRAPHICS_H
 
+#include "common/array.h"
+#include "common/ustr.h"
 #include "graphics/pixelformat.h"
 #include "graphics/font.h"
 #include "orlando/polygon.h"
@@ -75,6 +77,10 @@ class GraphicsManager {
 		b *= alpha;
 		return RGBToColor(r, g, b);
 	}
+
+	/** Draws prepared text lines with the original shadow into the active target. */
+	void drawTextLines(const Common::Array<Common::U32String> &lines, int boxLeft, int boxTop,
+		int width, uint32 color, Graphics::TextAlign align);
 public:
 	static const Graphics::PixelFormat kScreenFormat;
 

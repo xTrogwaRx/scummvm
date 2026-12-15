@@ -96,6 +96,7 @@ protected:
 	uint16 _talkFaceFill;
 	int _talkWidth;
 	Common::Point _talkPos;
+	Common::Point _fixedTalkPos;
 	Graphics::TextAlign _talkAlign;
 	bool _talkBottom;
 	bool _talkVisible;
@@ -245,6 +246,7 @@ public:
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }
 	void setTalkTimer(uint32 textLength);
 	bool isTalkTimerActive() const;
+	void setTalkPosXY(int x, int y) { _fixedTalkPos = Common::Point(x - _scrollX, y); }
 	uint16 getFaceTextColor(char side) const;
 	void clearTalkText() { _talkVisible = false; _talkDialog = nullptr; _talkEndTime = 0; }
 	Person *getPerson(const Common::String &id);

@@ -23,6 +23,7 @@
 #ifndef ORLANDO_FONT_H
 #define ORLANDO_FONT_H
 
+#include "common/ustr.h"
 #include "graphics/font.h"
 
 namespace Common {
@@ -65,6 +66,23 @@ public:
 	int getMaxCharWidth() const override { return _width; }
 	int getCharWidth(uint32 chr) const override;
 	int getKerningOffset(uint32 left, uint32 right) const override { return 1; }
+
+	/**
+	 * Measures text using the original font spacing rules: each glyph advances
+	 * by its width plus the current spacing (1 pixel by default; "/N" selects N).
+	 */
+	int measureText(const Common::U32String &text) const;
+	/** Draws text using the original spacing (no leading kerning offset). */
+	void drawText(Graphics::Surface *dst, const Common::U32String &text, int x, int y, uint32 color) const;
+	/**
+	 * Draws the original drop shadow for one text line: glyph pixels are
+	 * remapped through shadow palette banks 10 (font border) and 6 (fill) at
+	 * offset (+2,+2). The source colors come from the captured background
+	 * rectangle passed in.
+	 */
+	void drawTextShadow(Graphics::Surface *dst, const Common::U32String &text, int x, int y,
+			const uint16 *background, int bgPitch, int bgWidth, int bgHeight,
+			int bgOriginX, int bgOriginY) const;
 	/**
 	 * Draw a character at a specific point on a surface.
 	 *

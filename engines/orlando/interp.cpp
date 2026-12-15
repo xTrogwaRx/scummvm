@@ -61,8 +61,8 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdEndIf,
 	&ScriptInterpreter::cmdUnknown, // ShowFrame: unused
 	&ScriptInterpreter::cmdUnknown, // HideTalk: unused
-	&ScriptInterpreter::cmdUnknown, // ShadowBy
-	&ScriptInterpreter::cmdUnknown, // SetShadow
+	&ScriptInterpreter::cmdShadowBy,
+	&ScriptInterpreter::cmdSetShadow,
 	&ScriptInterpreter::cmdGoToScene,
 	&ScriptInterpreter::cmdPUnderP,
 	&ScriptInterpreter::cmdPUnderE,
@@ -174,11 +174,11 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // TalkRandomIndex
 	&ScriptInterpreter::cmdUnknown, // MouseToTool
 	&ScriptInterpreter::cmdUnknown, // RelativeMulP
-	&ScriptInterpreter::cmdUnknown, // MinShadow
-	&ScriptInterpreter::cmdUnknown, // MaxShadow
-	&ScriptInterpreter::cmdUnknown, // PutShadow
-	&ScriptInterpreter::cmdUnknown, // AnimaShadow: unused
-	&ScriptInterpreter::cmdUnknown, // ShiftShadowP
+	&ScriptInterpreter::cmdMinShadow,
+	&ScriptInterpreter::cmdMaxShadow,
+	&ScriptInterpreter::cmdPutShadow,
+	&ScriptInterpreter::cmdAnimaShadow,
+	&ScriptInterpreter::cmdShiftShadowP,
 	&ScriptInterpreter::cmdUnknown, // Pickup
 	&ScriptInterpreter::cmdUnknown, // MusicVolume
 	&ScriptInterpreter::cmdUnknown, // Give
@@ -189,11 +189,11 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // ChkDistance
 	&ScriptInterpreter::cmdUnknown, // PointInWalkArea
 	&ScriptInterpreter::cmdUnknown, // SetScroll
-	&ScriptInterpreter::cmdUnknown, // SetSpecShadow
-	&ScriptInterpreter::cmdUnknown, // ShowShadow
-	&ScriptInterpreter::cmdUnknown, // ShadowStatus
-	&ScriptInterpreter::cmdUnknown, // HideShadow
-	&ScriptInterpreter::cmdUnknown, // ShadowOnE
+	&ScriptInterpreter::cmdSetSpecShadow,
+	&ScriptInterpreter::cmdShowShadow,
+	&ScriptInterpreter::cmdShadowStatus,
+	&ScriptInterpreter::cmdHideShadow,
+	&ScriptInterpreter::cmdShadowOne, // ShadowOne
 	&ScriptInterpreter::cmdUnknown, // ItemPresent
 	&ScriptInterpreter::cmdUnknown, // IgnoreArea
 	&ScriptInterpreter::cmdUnknown, // SaveAble
@@ -670,6 +670,93 @@ bool ScriptInterpreter::cmdBrightness(const MacroCommand &cmd) {
 	if (_vm->getScene() != nullptr)
 		_vm->getScene()->setBrightness(brightness);
 
+	return true;
+}
+
+bool ScriptInterpreter::cmdShadowBy(const MacroCommand &cmd) {
+	if (cmd.args.size() < 5)
+		return true;
+	_vm->getScene()->shadowBy(cmd.args[1], toInt(cmd.args[2]), toInt(cmd.args[3]), toInt(cmd.args[4]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	_vm->getScene()->setShadow(cmd.args[1], toInt(cmd.args[2]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdMinShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	const int frames = toInt(cmd.args.size() > 3 ? cmd.args[3] : cmd.args[2]);
+	_vm->getScene()->minShadow(cmd.args[1], frames);
+	return true;
+}
+
+bool ScriptInterpreter::cmdMaxShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	const int frames = toInt(cmd.args.size() > 3 ? cmd.args[3] : cmd.args[2]);
+	_vm->getScene()->maxShadow(cmd.args[1], frames);
+	return true;
+}
+
+bool ScriptInterpreter::cmdPutShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+	_vm->getScene()->putShadow(toInt(cmd.args[1]), toInt(cmd.args[2]), toFloat(cmd.args[3]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdShiftShadowP(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+	_vm->getScene()->shiftShadow(cmd.args[1], toInt(cmd.args[2]), toInt(cmd.args[3]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdShowShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 5)
+		return true;
+	_vm->getScene()->showShadow(cmd.args[1], toInt(cmd.args[2]), toInt(cmd.args[3]), toFloat(cmd.args[4]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdShadowStatus(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	_vm->getScene()->shadowStatus(cmd.args[1], toInt(cmd.args[2]) != 0);
+	return true;
+}
+
+bool ScriptInterpreter::cmdHideShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->hideShadow(cmd.args[1]);
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetSpecShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	_vm->getScene()->setSpecShadow(cmd.args[1], cmd.args[2]);
+	return true;
+}
+
+bool ScriptInterpreter::cmdShadowOne(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->shadowOne(cmd.args[1]);
+	return true;
+}
+
+bool ScriptInterpreter::cmdAnimaShadow(const MacroCommand &cmd) {
+	if (cmd.args.size() < 5)
+		return true;
+	const bool removeAtEnd = toInt(cmd.args[4]) != 0;
+	_vm->getScene()->animaShadow(cmd.args[1], cmd.args[2], cmd.args[3], removeAtEnd);
 	return true;
 }
 

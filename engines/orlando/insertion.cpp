@@ -31,7 +31,7 @@
 
 namespace Orlando {
 
-Insertion::Insertion(const Common::String &id) : _id(id), _time(0), _curFrame(0), _playing(false), _flipped(false), _speed(1.0f) {
+Insertion::Insertion(const Common::String &id) : _id(id), _time(0), _curFrame(0), _playing(false), _flipped(false), _shadowSign(1), _speed(1.0f) {
 }
 
 Insertion::~Insertion() {
@@ -63,8 +63,10 @@ bool Insertion::load(TextParser &parser, Scene *scene) {
 			frame.offsetX = parser.readInt();
 			frame.offsetXFlip = parser.readInt();
 			frame.offsetY = parser.readInt();
-			parser.readInt();
-			parser.readInt();
+			// The four remaining ICS fields: shadow anchor offset X/Y
+			// (+0x720a64/+0x720a66 in the original) and two unused values.
+			frame.shadowX = parser.readInt();
+			frame.shadowY = parser.readInt();
 			parser.readInt();
 			parser.readInt();
 			_frames.push_back(frame);
@@ -76,12 +78,26 @@ bool Insertion::load(TextParser &parser, Scene *scene) {
 void Insertion::init(bool play, bool flip, uint32 time, Person *person, float speed) {
 	_playing = play;
 	_flipped = flip;
+	_shadowSign = flip ? -1 : 1;
 	_curFrame = 0;
 	_time = time;
 	_speed = (speed > 0.0f) ? speed : 1.0f;
 	person->draw(_frames[_curFrame], _flipped);
 	// This reveals hidden objects
 	person->getWindow()->setVisible(true);
+}
+
+bool Insertion::getShadowAnchorOffset(Common::Point &offset) const {
+	if (_frames.empty() || _curFrame >= _frames.size())
+		return false;
+	const PFrame &frame = _frames[_curFrame];
+	// FUN_0042b660 skips the insertion shadow if the first shadow offset is
+	// >= 1000 (the ICS "no shadow offset" sentinel).
+	if (frame.shadowX >= 1000)
+		return false;
+	offset.x = (_shadowSign == 1) ? frame.shadowX : -frame.shadowX;
+	offset.y = frame.shadowY;
+	return true;
 }
 
 void Insertion::nextFrame(uint32 time, Person *person) {
@@ -95,6 +111,7 @@ void Insertion::nextFrame(uint32 time, Person *person) {
 		if (_curFrame >= _frames.size()) {
 			_playing = false;
 			_curFrame = _frames.size() - 1;
+			break;
 		}
 		person->draw(_frames[_curFrame], _flipped);
 		steps++;

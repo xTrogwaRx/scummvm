@@ -217,6 +217,30 @@ class ScriptInterpreter {
 	 * Sets the scene brightness multiplier.
 	 */
 	bool cmdBrightness(const MacroCommand &cmd);
+	/** SHADOWBY <file> <x> <y> <mode> */
+	bool cmdShadowBy(const MacroCommand &cmd);
+	/** SETSHADOW <object> <mode> */
+	bool cmdSetShadow(const MacroCommand &cmd);
+	/** MINSHADOW <object> <unused> <frames> */
+	bool cmdMinShadow(const MacroCommand &cmd);
+	/** MAXSHADOW <object> <unused> <frames> */
+	bool cmdMaxShadow(const MacroCommand &cmd);
+	/** PUTSHADOW <x> <y> <scale> */
+	bool cmdPutShadow(const MacroCommand &cmd);
+	/** SHIFTSHADOWP <person/object> <dx> <dy> */
+	bool cmdShiftShadowP(const MacroCommand &cmd);
+	/** SHOWSHADOW <object> <x> <y> <scale> */
+	bool cmdShowShadow(const MacroCommand &cmd);
+	/** SHADOWSTATUS <object> <visible> */
+	bool cmdShadowStatus(const MacroCommand &cmd);
+	/** HIDESHADOW <object> */
+	bool cmdHideShadow(const MacroCommand &cmd);
+	/** SETSPECSHADOW <object> <file> */
+	bool cmdSetSpecShadow(const MacroCommand &cmd);
+	/** SHADOWONE <file> */
+	bool cmdShadowOne(const MacroCommand &cmd);
+	/** ANIMASHADOW <animation> <owner> <shadow-path> <remove-at-end> */
+	bool cmdAnimaShadow(const MacroCommand &cmd);
 	/**
 	 * SETPERSPY <person> <y>
 	 * Changes a person's Y perspective.

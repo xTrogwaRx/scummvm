@@ -36,7 +36,7 @@
 namespace Orlando {
 
 Person::Person(const Common::String &id) : _id(id), _window(nullptr), _ins(nullptr), _flipped(false), _dir(kDirectionS), _time(0), _delay(0),
-	_walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f) {
+	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false) {
 }
 
 Person::~Person() {
@@ -54,9 +54,12 @@ Person::~Person() {
 bool Person::load(TextParser &parser, Scene *scene) {
 	parser.readInt();
 	int frames = parser.readInt();
+	const int shadowType = parser.readInt();
+	_shadowScale = parser.readFloat();
 	parser.readInt();
-	parser.readFloat();
-	parser.readInt();
+	// The original stores this value in DAT_006a19b0: 0 and 2 disable the
+	// default mask, other values enable it.
+	_shadowEnabled = shadowType != 0 && shadowType != 2;
 	while (!parser.eof()) {
 		Common::String id = parser.readString();
 		if (id.empty() || id.firstChar() == '[') {
@@ -72,6 +75,8 @@ bool Person::load(TextParser &parser, Scene *scene) {
 			frame.offsetX = parser.readInt();
 			frame.offsetXFlip = parser.readInt();
 			frame.offsetY = parser.readInt();
+			frame.shadowX = 0;
+			frame.shadowY = 0;
 			_framesWalk[direction].push_back(frame);
 		}
 		_dir = (FacingDirection)direction;
@@ -114,13 +119,17 @@ void Person::update(uint32 time, Scene *scene) {
 				scene->playEffect(i->sound, i->left, i->right);
 		}
 
+		// The original checks arrival before moving, clears the walking
+		// flag, but still applies the velocity and draws this frame once
+		// more (FUN_0042b660). Stopping before that last step leaves the
+		// person 4 px short for OLDLADY and leaves both sprite and shadow
+		// at the wrong position relative to the scene.
+		const bool arrived = ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5;
 		setPosition(_pos + _walk * _scaleDraw);
 		scene->zSort(this);
-		if (ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5) {
+		draw(_framesWalk[_dir][_curFrame], _flipped);
+		if (arrived)
 			stay();
-		} else {
-			draw(_framesWalk[_dir][_curFrame], _flipped);
-		}
 		steps++;
 	}
 
@@ -149,6 +158,22 @@ void Person::addWalkEffect(int frame, const Common::String &sound, int left, int
 	_walkEffects.push_back(effect);
 }
 
+bool Person::getInsertionShadowOffset(float &dx, float &dy) const {
+	if (_ins == nullptr)
+		return false;
+	Common::Point offset;
+	if (!_ins->getShadowAnchorOffset(offset))
+		return false;
+
+	// FUN_0042b660 adds the insertion frame's shadow offsets to the person
+	// position. With the fixed draw-scale mode (SetPersonData scale == 2.0)
+	// the offsets are used as-is; otherwise they are scaled by the draw scale.
+	const float scale = (_scalePersp == 2.0f) ? 1.0f : _scaleDraw;
+	dx = offset.x * scale;
+	dy = offset.y * scale;
+	return true;
+}
+
 Common::Rect Person::getDrawRect() {
 	calcDrawScale();
 
@@ -171,12 +196,16 @@ Common::Rect Person::getDrawRect() {
 
 void Person::draw(const PFrame &frame, bool flipped) {
 	calcDrawScale();
+	_shadowSequence++;
 
 	Vector2 offset(frame.offsetX, frame.offsetY);
 	if (flipped)
 		offset.x = frame.offsetXFlip;
 	Vector2 drawPos = _pos - offset * _scaleDraw;
 	_window->drawFrom(frame.surface, (Common::Point)drawPos, flipped, _scaleDraw);
+	_lastDrawRect = Common::Rect((int)drawPos.x, (int)drawPos.y,
+		(int)drawPos.x + (int)(frame.surface->w * _scaleDraw),
+		(int)drawPos.y + (int)(frame.surface->h * _scaleDraw));
 }
 
 void Person::walkTo(const Common::Point &dest, uint32 time, int dir) {

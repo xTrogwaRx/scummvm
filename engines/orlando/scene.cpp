@@ -57,8 +57,421 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
 	debug("Scene: Loading %s", id.c_str());
+}
+
+bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip) {
+	Person *person = (id == "JACK") ? _vm->getJack() : _persons.getValOrDefault(id, nullptr);
+	if (person != nullptr) {
+		person->getDrawRect(); // Updates the perspective draw scale.
+		// FUN_00428ce0 receives the person's logical position plus
+		// SHIFTSHADOWP offset * draw scale. While an insertion is active,
+		// FUN_0042b660 instead adds the insertion frame's own shadow
+		// offsets (ICS fields 4/5) and does not apply SHIFTSHADOWP.
+		const Vector2 personPos = person->getPosition();
+		float insertDx = 0.0f;
+		float insertDy = 0.0f;
+		if (person->getInsertionShadowOffset(insertDx, insertDy)) {
+			pos = Common::Point((int)(personPos.x + insertDx), (int)(personPos.y + insertDy));
+			shiftScale = 0.0f;
+		} else {
+			pos = (Common::Point)personPos;
+			shiftScale = person->getDrawScale();
+		}
+		// FUN_00428ce0 uses DAT_008759e0 (the perspective scale at the
+		// object's Y) multiplied by the PCS shadow scale.
+		scale = person->getShadowScale() * person->getDrawScale();
+		// Objects that have not been positioned yet are not rendered and
+		// must not leave a shadow at the top-left corner.
+		if (person->getWindow() == nullptr)
+			return false;
+		clip = person->getWindow()->getClip();
+		return (pos.x != 0 || pos.y != 0) && person->getWindow()->isVisible();
+	}
+
+	Element *element = _elements.getValOrDefault(id, nullptr);
+	if (element != nullptr) {
+		const Common::Rect rect = element->getDrawRegion();
+		pos = Common::Point(rect.left + rect.width() / 2, rect.bottom);
+		scale = 1.0f;
+		shiftScale = 1.0f;
+		if (element->getWindow() == nullptr)
+			return false;
+		clip = element->getWindow()->getClip();
+		return (pos.x != 0 || pos.y != 0) && element->getWindow()->isVisible();
+	}
+
+	return false;
+}
+
+Graphics::Surface *Scene::getShadowSurface(const ShadowState &state) const {
+	if (state.customSurface != nullptr)
+		return state.customSurface;
+	return _shadowSurface;
+}
+
+void Scene::drawShadows(GraphicsManager *graphics, bool advance) {
+	if (_shadowSurface == nullptr)
+		return;
+
+	// Fixed shadows from SHADOWBY/PUTSHADOW.
+	for (Common::Array<StaticShadow>::const_iterator i = _staticShadows.begin(); i != _staticShadows.end(); ++i) {
+		Graphics::Surface *surface = i->surface != nullptr ? i->surface : _shadowSurface;
+		int topX = i->pos.x;
+		int topY = i->pos.y;
+		if (!i->topLeft) {
+			// FUN_00419460 / FUN_00418e20 subtract the scaled anchor
+			// offset in float space and truncate only the final result.
+			topX = (int)((float)i->pos.x - i->anchorX * i->scale);
+			topY = (int)((float)i->pos.y - i->anchorY * i->scale);
+		}
+		graphics->drawShadow(*surface, Common::Point(topX, topY), i->scale, i->mode);
+	}
+
+	ShadowState *oneState = nullptr;
+	const Common::String *oneId = nullptr;
+	for (Common::HashMap<Common::String, ShadowState>::iterator i = _shadows.begin(); i != _shadows.end(); ++i) {
+		if (_shadowOne && i->_key == _shadowOneTarget) {
+			oneState = &i->_value;
+			oneId = &i->_key;
+			continue;
+		}
+		drawObjectShadow(graphics, i->_key, i->_value, advance);
+	}
+
+	// ANIMASHADOW shadows follow a scene element along a SHADn path.
+	// FUN_0042b660 draws the shadow at the element's frame position plus the
+	// path offset, then advances the path frame counter once per update. The
+	// virtual screen offsets used by the original are zero in ScummVM.
+	for (Common::Array<ShadowAnimation>::iterator i = _shadowAnimations.begin(); i != _shadowAnimations.end(); ++i) {
+		if (!i->active)
+			continue;
+
+		Element *element = _elements.getValOrDefault(i->elementId, nullptr);
+		Common::Array<Common::Point> &path = _shadowPaths[i->pathId];
+		if (element == nullptr || path.empty()) {
+			i->active = false;
+			if (i->removeAtEnd)
+				hideShadow(i->ownerId);
+			continue;
+		}
+
+		// The original only draws this special animation shadow for JACK.
+		if (i->ownerId == "JACK" && element->getWindow() != nullptr &&
+				element->getWindow()->isVisible()) {
+			Common::Point point = element->getPosition();
+			Animation *animation = element->getAnimation();
+			if (animation != nullptr)
+				point += animation->getFrame()->offset;
+			point += path[CLIP<int>(i->frame, 0, (int)path.size() - 1)];
+
+			const Common::Rect clip = element->getWindow()->getClip();
+			graphics->drawShadow(*_shadowSurface, point, 1.0f, 8, &clip);
+		}
+
+		if (advance) {
+			i->frame++;
+			if (i->frame >= (int)path.size()) {
+				i->active = false;
+				if (i->removeAtEnd)
+					hideShadow(i->ownerId);
+			}
+		}
+	}
+
+	// SHADOWONE changes the shadow z-order so the selected object is drawn
+	// last, on top of the other shadows (DAT_007d2c70 / DAT_007cc4f8).
+	if (oneState != nullptr)
+		drawObjectShadow(graphics, *oneId, *oneState, advance);
+}
+
+Scene::ShadowState &Scene::getShadowState(const Common::String &id) {
+	ShadowState &state = _shadows[id];
+	Person *person = (id == "JACK") ? _vm->getJack() : _persons.getValOrDefault(id, nullptr);
+	if (person != nullptr)
+		state.lastOwnerSequence = person->getShadowSequence();
+	return state;
+}
+
+int Scene::consumeShadowUpdates(const Common::String &id, ShadowState &state, bool fallbackAdvance) {
+	Person *person = (id == "JACK") ? _vm->getJack() : _persons.getValOrDefault(id, nullptr);
+	if (person != nullptr) {
+		// FUN_0042b660 calls FUN_00428ce0 only when the person actually
+		// advances a walk/insertion frame (or is redrawn). Fade counters
+		// therefore advance once per owner redraw, not on a scene timer.
+		const uint32 sequence = person->getShadowSequence();
+		const uint32 count = sequence - state.lastOwnerSequence;
+		state.lastOwnerSequence = sequence;
+		return (int)count;
+	}
+	Element *element = _elements.getValOrDefault(id, nullptr);
+	if (element != nullptr) {
+		Animation *anim = element->getAnimation();
+		if (anim != nullptr && anim->isPlaying())
+			return fallbackAdvance ? 1 : 0;
+	}
+	return 0;
+}
+
+void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id, ShadowState &state, bool advance) {
+	if (state.explicitVisible) {
+		// FUN_00419090 uses 60 / 15 as the shadow anchor offsets, unlike the
+		// person shadow (FUN_00428ce0) which uses 55 / 14. The subtraction
+		// happens in float space; only the final coordinate is truncated.
+		const Common::Point topLeft(
+			(int)((float)state.explicitPos.x - 60.0f * state.explicitScale),
+			(int)((float)state.explicitPos.y - 15.0f * state.explicitScale));
+		graphics->drawShadow(*getShadowSurface(state), topLeft, state.explicitScale, state.mode);
+		return;
+	}
+
+	const int updates = consumeShadowUpdates(id, state, advance);
+	float factor = 1.0f;
+	int drawMode = state.mode;
+	if (state.maxActive) {
+		int applied = updates;
+		while (applied-- > 0 && state.maxActive) {
+			factor = state.maxCounter / (float)state.maxFrames;
+			state.currentFactor = factor;
+			state.maxCounter++;
+			if (state.maxCounter >= state.maxFrames) {
+				state.maxActive = false;
+				state.enabled = true;
+				state.currentFactor = 1.0f;
+			}
+		}
+		if (updates == 0) {
+			if (!state.enabled)
+				return;
+			factor = state.currentFactor;
+		}
+	} else if (state.minActive) {
+		int applied = updates;
+		while (applied-- > 0 && state.minActive) {
+			factor = state.minCounter / (float)state.minFrames;
+			state.currentFactor = factor;
+			state.minCounter--;
+			if (state.minCounter < 1) {
+				state.minActive = false;
+				state.enabled = false;
+			}
+		}
+		if (updates == 0)
+			factor = state.currentFactor;
+		// FUN_00428ce0 passes ftol(mode * minCounter / minFrames) as the
+		// palette bank to FUN_0046dda0 while fading out, so the shadow
+		// also becomes lighter as it shrinks.
+		drawMode = (int)(state.mode * factor);
+	} else if (state.enabled) {
+		factor = state.currentFactor;
+	} else {
+		return;
+	}
+
+	Common::Point pos;
+	float scale;
+	float shiftScale;
+	Common::Rect clip;
+	if (!getShadowTarget(id, pos, scale, shiftScale, clip))
+		return;
+	const float shadowScale = MIN(scale * factor, 0.99f);
+	if (shadowScale <= 0.0f)
+		return;
+	// FUN_0042b660 passes (person pos + SHIFTSHADOWP offset * draw scale)
+	// as the anchor to FUN_00428ce0; the 55/14 anchor offset is then
+	// applied in the PCS/fade-scaled shadow space.
+	const int anchorX = (int)((float)pos.x + state.shiftX * shiftScale);
+	const int anchorY = (int)((float)pos.y + state.shiftY * shiftScale);
+	const Common::Point topLeft(
+		(int)((float)anchorX - 55.0f * shadowScale),
+		(int)((float)anchorY - 14.0f * shadowScale));
+	graphics->drawShadow(*getShadowSurface(state), topLeft, shadowScale, drawMode, &clip);
+}
+
+void Scene::setShadow(const Common::String &id, int mode) {
+	ShadowState &state = getShadowState(id);
+	state.minActive = false;
+	state.maxActive = false;
+	state.minCounter = 0;
+	state.maxCounter = 0;
+	state.mode = mode;
+	state.enabled = mode != 0;
+	state.currentFactor = state.enabled ? 1.0f : 0.0f;
+	state.explicitVisible = false;
+}
+
+void Scene::minShadow(const Common::String &id, int frames) {
+	if (frames < 1)
+		frames = 1;
+	ShadowState &state = getShadowState(id);
+	state.enabled = true;
+	state.currentFactor = 1.0f;
+	state.minActive = true;
+	state.maxActive = false;
+	state.minFrames = frames;
+	// The original initializes the counter to frames - 1 and scales by
+	// counter / frames; it becomes hidden when the counter reaches 0.
+	state.minCounter = frames - 1;
+}
+
+void Scene::maxShadow(const Common::String &id, int frames) {
+	if (frames < 1)
+		frames = 1;
+	ShadowState &state = getShadowState(id);
+	state.maxActive = true;
+	state.minActive = false;
+	state.maxFrames = frames;
+	state.maxCounter = 0;
+	state.currentFactor = 0.0f;
+}
+
+void Scene::shiftShadow(const Common::String &id, int x, int y) {
+	ShadowState &state = getShadowState(id);
+	state.shiftX = x;
+	state.shiftY = y;
+}
+
+void Scene::showShadow(const Common::String &id, int x, int y, float scale) {
+	// SHOWSHADOW with id -1/NULL uses the static shadow helper
+	// (FUN_00419460) and anchors with the object-shadow offsets 60/15.
+	if (id == "-1" || id == "NULL") {
+		StaticShadow shadow;
+		shadow.surface = nullptr;
+		shadow.pos = Common::Point(x, y);
+		shadow.scale = scale;
+		shadow.anchorX = 60.0f;
+		shadow.anchorY = 15.0f;
+		shadow.mode = 8;
+		shadow.topLeft = false;
+		_staticShadows.push_back(shadow);
+		return;
+	}
+
+	ShadowState &state = getShadowState(id);
+	state.explicitVisible = true;
+	state.explicitPos = Common::Point(x, y);
+	state.explicitScale = scale;
+	state.enabled = true;
+	state.currentFactor = 1.0f;
+}
+
+void Scene::hideShadow(const Common::String &id) {
+	if (id == "-1" || id == "NULL") {
+		for (Common::Array<StaticShadow>::iterator i = _staticShadows.begin(); i != _staticShadows.end(); ++i) {
+			if (i->surface == nullptr)
+				i->scale = 0.0f;
+		}
+		return;
+	}
+
+	ShadowState &state = getShadowState(id);
+	state.explicitVisible = false;
+	state.enabled = false;
+	state.currentFactor = 0.0f;
+	state.minActive = false;
+	state.maxActive = false;
+}
+
+void Scene::shadowStatus(const Common::String &id, bool visible) {
+	ShadowState &state = getShadowState(id);
+	state.explicitVisible = false;
+	state.enabled = visible;
+	state.currentFactor = visible ? 1.0f : 0.0f;
+}
+
+void Scene::putShadow(int x, int y, float scale) {
+	StaticShadow shadow;
+	shadow.surface = nullptr;
+	shadow.pos = Common::Point(x, y);
+	shadow.scale = scale;
+	// FUN_00418e20 anchors the mask with 55 / 14.
+	shadow.anchorX = 55.0f;
+	shadow.anchorY = 14.0f;
+	shadow.mode = 8;
+	shadow.topLeft = false;
+	_staticShadows.push_back(shadow);
+}
+
+void Scene::shadowBy(const Common::String &filename, int x, int y, int mode) {
+	Graphics::Surface *surface = loadSurface(filename, 8);
+	if (surface == nullptr)
+		return;
+
+	// SHADOWBY uses the named element's stored position plus the script
+	// offsets and blits the custom shadow surface at that top-left point
+	// (handler case 0x11 -> FUN_004135e0 / FUN_004136c0).
+	Common::Point pos(x, y);
+	Element *element = _elements.getValOrDefault(filename, nullptr);
+	if (element != nullptr)
+		pos += element->getPosition();
+
+	StaticShadow shadow;
+	shadow.surface = surface;
+	shadow.pos = pos;
+	shadow.scale = 1.0f;
+	shadow.mode = mode;
+	shadow.topLeft = true;
+	_staticShadows.push_back(shadow);
+}
+
+void Scene::setSpecShadow(const Common::String &id, const Common::String &filename) {
+	// In the original this selects a palette from another object's sprite;
+	// the shadow silhouette remains CIEN1.BM. Keep the default mask until the
+	// palette banks are reproduced exactly.
+	debug("SETSPECSHADOW %s %s: palette bank not ported yet", id.c_str(), filename.c_str());
+}
+
+void Scene::animaShadow(const Common::String &elementId, const Common::String &ownerId,
+		const Common::String &pathId, bool removeAtEnd) {
+	// ANIMASHADOW <element> <owner> NULL <flag> stops the animated shadow and
+	// clears the owner's shadow (interpreter case 0x8d, parser case 0x8e).
+	if (pathId == "NULL") {
+		for (Common::Array<ShadowAnimation>::iterator i = _shadowAnimations.begin(); i != _shadowAnimations.end(); ++i) {
+			if (i->elementId == elementId) {
+				i->active = false;
+				break;
+			}
+		}
+		hideShadow(ownerId);
+		return;
+	}
+
+	if (!_shadowPaths.contains(pathId)) {
+		warning("ANIMASHADOW: Missing shadow path '%s'", pathId.c_str());
+		return;
+	}
+
+	// The original also sets DAT_008b0adc (JACK) or DAT_008947e0[owner]
+	// while the animated shadow is active.
+	getShadowState(ownerId).enabled = true;
+
+	for (Common::Array<ShadowAnimation>::iterator i = _shadowAnimations.begin(); i != _shadowAnimations.end(); ++i) {
+		if (i->elementId == elementId) {
+			i->ownerId = ownerId;
+			i->pathId = pathId;
+			i->removeAtEnd = removeAtEnd;
+			i->frame = 0;
+			i->active = true;
+			return;
+		}
+	}
+
+	ShadowAnimation shadow;
+	shadow.elementId = elementId;
+	shadow.ownerId = ownerId;
+	shadow.pathId = pathId;
+	shadow.removeAtEnd = removeAtEnd;
+	shadow.active = true;
+	_shadowAnimations.push_back(shadow);
+}
+
+void Scene::shadowOne(const Common::String &id) {
+	// SHADOWONE is not a new mask: it selects an existing object and changes
+	// the shadow draw order (DAT_007d2c70 / DAT_007cc4f8). The command does
+	// not enable or alter the selected object's shadow state.
+	_shadowOne = true;
+	_shadowOneTarget = id;
 }
 
 float Scene::getEffectiveBrightness() const {
@@ -93,6 +506,24 @@ Scene::~Scene() {
 	if (_vm->getJack()) {
 		_vm->getJack()->setInsertion(nullptr);
 	}
+
+	if (_shadowSurface != nullptr) {
+		_shadowSurface->free();
+		delete _shadowSurface;
+	}
+	for (Common::HashMap<Common::String, ShadowState>::iterator i = _shadows.begin(); i != _shadows.end(); ++i) {
+		if (i->_value.customSurface != nullptr) {
+			i->_value.customSurface->free();
+			delete i->_value.customSurface;
+		}
+	}
+	for (Common::Array<StaticShadow>::iterator i = _staticShadows.begin(); i != _staticShadows.end(); ++i) {
+		if (i->surface != nullptr && i->surface != _shadowSurface) {
+			i->surface->free();
+			delete i->surface;
+		}
+	}
+
 	deleteAll(_insertions);
 	deleteAll(_areas);
 	deleteAll(_persons);
@@ -435,6 +866,26 @@ bool Scene::loadAci() {
 		if (id.empty())
 			break;
 		deleteFirstLast(id);
+
+		// SHADn sections are not sprite animations: they are paths of shadow
+		// offsets used by ANIMASHADOW.
+		if (id.hasPrefix("SHAD")) {
+			Common::Array<Common::Point> path;
+			while (!parser.eof()) {
+				Common::String token = parser.readString();
+				if (token.empty() || token.firstChar() == '[') {
+					parser.rewind();
+					break;
+				}
+				Common::Point point;
+				point.x = toInt(token);
+				point.y = parser.readInt();
+				path.push_back(point);
+			}
+			_shadowPaths[id] = path;
+			continue;
+		}
+
 		Animation *anim = new Animation(id);
 		if (!anim->load(parser, this)) {
 			delete anim;
@@ -947,7 +1398,20 @@ bool Scene::initialize() {
 		!loadMcc())
 		return false;
 
+	// The original loads CIEN1.BM once and uses it as the default shadow
+	// mask for SETSHADOW/MINSHADOW/MAXSHADOW.
+	_shadowSurface = loadSurface("CIEN1.BM", 8);
+
 	_vm->getJack()->setWindow(addWindow());
+
+	// PCS files carry a per-person shadow flag. Values 0 and 2 disable the
+	// default mask; other values enable it (DAT_006a19b0 in the original).
+	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
+		if (i->_value->hasShadow()) {
+			ShadowState &state = getShadowState(i->_key);
+			state.enabled = true;
+		}
+	}
 
 	uint32 time = _vm->getTotalPlayTime();
 	Macro *preMacro = _macros["PRE"];
@@ -1100,6 +1564,11 @@ bool Scene::run() {
 	// and is dimmed by BRIGHTNESS; overlays drawn below are not.
 	GraphicsManager *graphics = _vm->getGraphicsManager();
 	graphics->draw(*_background);
+	// The original advances shadow fade/animation counters with its scene
+	// frame (about 10 Hz), not with the 120 Hz script tick counter.
+	const bool shadowFrame = (time / 100) != _shadowFrameTime;
+	_shadowFrameTime = time / 100;
+	drawShadows(graphics, shadowFrame);
 	for (Common::Array<Window*>::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
 		(*i)->drawTo(graphics);
 	}

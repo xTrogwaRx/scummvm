@@ -54,6 +54,9 @@ enum FacingDirection {
 struct PFrame {
 	Graphics::Surface *surface;
 	int16 offsetX, offsetXFlip, offsetY;
+	// Insertion frames carry an additional shadow anchor offset (ICS fields
+	// 4 and 5, loaded at +0x720a64/+0x720a66 in the original).
+	int16 shadowX, shadowY;
 };
 
 /**
@@ -74,13 +77,17 @@ protected:
 	Common::Array<WalkEffect> _walkEffects;
 	Vector2 _pos, _walk;
 	Common::Point _dest;
+	Common::Rect _lastDrawRect;
 	Window *_window;
 	Insertion *_ins;
 	bool _flipped;
 	FacingDirection _dir;
 	uint32 _time, _delay;
+	uint32 _shadowSequence;
 	int _walkSpeed, _perspYMin, _perspYMax, _curFrame, _dirWalk;
 	float _scalePersp, _scaleDraw;
+	float _shadowScale;
+	bool _shadowEnabled;
 
 	void calcDrawScale();
 	void setDirection(int dir);
@@ -90,7 +97,13 @@ public:
 	Insertion *getInsertion() { return _ins; }
 	void setInsertion(Insertion *ins) { _ins = ins; }
 	Vector2 getPosition() const { return _pos; }
+	bool isFlipped() const { return _flipped; }
+	bool getInsertionShadowOffset(float &dx, float &dy) const;
 	Common::Rect getDrawRect();
+	Common::Rect getLastDrawRect() const { return _lastDrawRect; }
+	float getDrawScale() const { return _scaleDraw; }
+	float getShadowScale() const { return _shadowScale; }
+	bool hasShadow() const { return _shadowEnabled; }
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
 	void setPerspectiveYMin(int perspective) { _perspYMin = perspective; }
 	Window *getWindow() { return _window; }
@@ -100,6 +113,7 @@ public:
 	}
 	bool isWalking() const { return _walk != Vector2(0, 0); }
 	uint32 getDelay() const { return _delay; }
+	uint32 getShadowSequence() const { return _shadowSequence; }
 	void setDirWalk(bool invert) { _dirWalk = (invert) ? -1 : 1; }
 
 	bool load(TextParser &parser, Scene *scene);

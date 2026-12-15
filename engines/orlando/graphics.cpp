@@ -34,6 +34,7 @@
 
 #include "orlando/graphics.h"
 #include "orlando/orlando.h"
+#include "orlando/shadow_palette.h"
 #include "orlando/resource.h"
 #include "orlando/mouse.h"
 #include "orlando/scene.h"
@@ -106,6 +107,53 @@ bool GraphicsManager::setupScreen() {
 	_uiBuffer = new Graphics::ManagedSurface(kScreenWidth, kScreenHeight, kScreenFormat);
 	clearUI();
 	return true;
+}
+
+void GraphicsManager::drawShadow(const Graphics::Surface &mask, const Common::Point &pos, float scale, int mode,
+		const Common::Rect *clip) {
+	if (_screenBuffer == nullptr || scale <= 0.0f || mode < 0 || mode >= ARRAYSIZE(kShadowPalette))
+		return;
+
+	const int destW = (int)(mask.w * scale);
+	const int destH = (int)(mask.h * scale);
+	if (destW <= 0 || destH <= 0)
+		return;
+
+	const uint8_t *palette = kShadowPalette[mode];
+	const uint16 *src = (const uint16 *)mask.getPixels();
+	const int srcPitch = mask.pitch / sizeof(uint16);
+	uint16 *dst = (uint16 *)_screenBuffer->getPixels();
+	const int dstPitch = _screenBuffer->pitch / sizeof(uint16);
+
+	for (int y = 0; y < destH; y++) {
+		const int dy = pos.y + y;
+		if (dy < 0 || dy >= kScreenHeight)
+			continue;
+		const int sy = (int)(y / scale);
+		if (sy < 0 || sy >= mask.h)
+			continue;
+
+		for (int x = 0; x < destW; x++) {
+			const int dx = pos.x + x;
+			if (dx < 0 || dx >= kScreenWidth)
+				continue;
+			if (clip != nullptr && !clip->contains(dx, dy))
+				continue;
+			const int sx = (int)(x / scale);
+			if (sx < 0 || sx >= mask.w)
+				continue;
+			if (src[sy * srcPitch + sx] == 0)
+				continue;
+
+			const uint16 color = dst[dy * dstPitch + dx];
+			// The original palette banks are indexed in pixel-memory order:
+			// low 5 bits (blue in RGB565), middle 6 bits (green), high 5 bits (red).
+			const uint8_t b = palette[color & 0x1f];
+			const uint8_t g = palette[32 + ((color >> 5) & 0x3f)];
+			const uint8_t r = palette[96 + ((color >> 11) & 0x1f)];
+			dst[dy * dstPitch + dx] = (uint16)((r << 11) | (g << 5) | b);
+		}
+	}
 }
 
 void GraphicsManager::applyBrightness(float brightness) {

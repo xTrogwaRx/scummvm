@@ -52,6 +52,7 @@ public:
 	~Window();
 	bool isVisible() const { return _visible; }
 	void setVisible(bool visible) { _visible = visible; }
+	Common::Rect getClip() const { return _clip; }
 	uint32 getOrder() const { return _order; }
 	void setOrder(uint32 order) { _order = order; }
 

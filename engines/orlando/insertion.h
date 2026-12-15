@@ -45,6 +45,7 @@ class Insertion {
 	uint32 _time;
 	uint32 _curFrame;
 	bool _playing, _flipped;
+	int _shadowSign;
 	float _speed;
 
 public:
@@ -55,6 +56,7 @@ public:
 	bool load(TextParser &parser, Scene *scene);
 	void init(bool play, bool flip, uint32 time, Person *person, float speed = 1.0f);
 	void nextFrame(uint32 time, Person *person);
+	bool getShadowAnchorOffset(Common::Point &offset) const;
 };
 
 } // End of namespace Orlando

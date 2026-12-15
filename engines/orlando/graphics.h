@@ -98,6 +98,12 @@ public:
 	void applyBrightness(float brightness);
 	/** Applies a darkening mask (IM*.PBM) to the scene buffer. */
 	void drawFilmMask(const Graphics::Surface &mask, const Common::Point &pos);
+	/**
+	 * Draws a scaled sprite shadow mask. Non-zero mask pixels remap the
+	 * destination through the selected shadow palette bank.
+	 */
+	void drawShadow(const Graphics::Surface &mask, const Common::Point &pos, float scale, int mode,
+		const Common::Rect *clip = nullptr);
 	/** Starts drawing text and faces into the unlit UI overlay. */
 	void beginUI() { _uiActive = true; }
 	/** Finishes drawing the UI overlay. */

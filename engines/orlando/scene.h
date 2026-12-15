@@ -111,8 +111,81 @@ protected:
 	EffectChannel _effectChannels[kEffectChannelCount];
 	Common::HashMap<Common::String, int> _effectChannelsBySound;
 
+	/**
+	 * Per-object sprite shadow state. The original keeps these in parallel
+	 * arrays indexed by the drawable object id.
+	 */
+	struct ShadowState {
+		bool enabled;
+		bool minActive;
+		bool maxActive;
+		bool explicitVisible;
+		int mode;
+		int minFrames;
+		int minCounter;
+		int maxFrames;
+		int maxCounter;
+		int shiftX;
+		int shiftY;
+		Common::Point explicitPos;
+		float explicitScale;
+		float currentFactor;
+		uint32 lastOwnerSequence;
+		Graphics::Surface *customSurface;
+
+		ShadowState() : enabled(false), minActive(false), maxActive(false),
+			explicitVisible(false), mode(8), minFrames(0), minCounter(0),
+			maxFrames(0), maxCounter(0), shiftX(0), shiftY(0),
+			explicitScale(1.0f), currentFactor(1.0f), lastOwnerSequence(0), customSurface(nullptr) {}
+	};
+
+	/** A shadow created by SHADOWBY/PUTSHADOW at a fixed position. */
+	struct StaticShadow {
+		Graphics::Surface *surface;
+		Common::Point pos;
+		float scale;
+		float anchorX;
+		float anchorY;
+		int mode;
+		bool topLeft;
+
+		StaticShadow() : surface(nullptr), scale(1.0f), anchorX(0.0f), anchorY(0.0f), mode(8), topLeft(false) {}
+	};
+
+	struct ShadowAnimation {
+		Common::String elementId;
+		Common::String ownerId;
+		Common::String pathId;
+		int frame;
+		bool removeAtEnd;
+		bool active;
+
+		ShadowAnimation() : frame(0), removeAtEnd(false), active(false) {}
+	};
+
+	Graphics::Surface *_shadowSurface;
+	Common::HashMap<Common::String, ShadowState> _shadows;
+	Common::Array<StaticShadow> _staticShadows;
+	Common::HashMap<Common::String, Common::Array<Common::Point> > _shadowPaths;
+	Common::Array<ShadowAnimation> _shadowAnimations;
+	uint32 _shadowFrameTime;
+	bool _shadowOne;
+	Common::String _shadowOneTarget;
+
 	void startEffect(const Common::String &sound, int channel, int volume);
 	void stopEffectChannel(int channel);
+	/** Draws all sprite shadows before the scene objects. */
+	void drawShadows(GraphicsManager *graphics, bool advance);
+	/** Draws one object's animated shadow. */
+	void drawObjectShadow(GraphicsManager *graphics, const Common::String &id, ShadowState &state, bool advance);
+	/** Returns the shadow state, syncing its owner redraw counter. */
+	ShadowState &getShadowState(const Common::String &id);
+	/** Number of owner redraws since the last shadow update. */
+	int consumeShadowUpdates(const Common::String &id, ShadowState &state, bool fallbackAdvance);
+	/** Finds the screen anchor, scale and clip for a shadow owner. */
+	bool getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip);
+	/** Returns the mask used by an object's shadow. */
+	Graphics::Surface *getShadowSurface(const ShadowState &state) const;
 
 	/** Draws dialog faces and the current talk text. */
 	void drawUI();
@@ -183,6 +256,21 @@ public:
 	float getBrightness() const { return _brightness; }
 	float getEffectiveBrightness() const;
 	void setBrightness(float brightness) { _brightness = brightness; }
+
+	/** Sprite-shadow commands (SETSHADOW and friends). */
+	void setShadow(const Common::String &id, int mode);
+	void minShadow(const Common::String &id, int frames);
+	void maxShadow(const Common::String &id, int frames);
+	void shiftShadow(const Common::String &id, int x, int y);
+	void showShadow(const Common::String &id, int x, int y, float scale);
+	void hideShadow(const Common::String &id);
+	void shadowStatus(const Common::String &id, bool visible);
+	void putShadow(int x, int y, float scale);
+	void shadowBy(const Common::String &filename, int x, int y, int mode);
+	void setSpecShadow(const Common::String &id, const Common::String &filename);
+	void shadowOne(const Common::String &filename);
+	void animaShadow(const Common::String &elementId, const Common::String &ownerId,
+		const Common::String &pathId, bool removeAtEnd);
 
 	Common::File *loadFile(const Common::String &filename, bool optional = false);
 	/** Plays a sound effect with separate left/right volumes (0-64). */

@@ -89,6 +89,7 @@ protected:
 	float _scalePersp, _scaleDraw;
 	float _shadowScale;
 	bool _shadowEnabled;
+	bool _checkPriority;
 
 	void calcDrawScale();
 	void setDirection(int dir);
@@ -105,6 +106,8 @@ public:
 	float getDrawScale() const { return _scaleDraw; }
 	float getShadowScale() const { return _shadowScale; }
 	bool hasShadow() const { return _shadowEnabled; }
+	bool isCheckPriorityEnabled() const { return _checkPriority; }
+	void setCheckPriority(bool enabled) { _checkPriority = enabled; }
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
 	void setPerspectiveYMin(int perspective) { _perspYMin = perspective; }
 	void setScene(Scene *scene) { _scene = scene; }

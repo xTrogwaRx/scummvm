@@ -94,7 +94,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // SetScrollX1
 	&ScriptInterpreter::cmdUnknown, // SetScrollX2
 	&ScriptInterpreter::cmdSetPosXY,
-	&ScriptInterpreter::cmdUnknown, // SetChkPrior
+	&ScriptInterpreter::cmdSetChkPrior,
 	&ScriptInterpreter::cmdBrightness,
 	&ScriptInterpreter::cmdSetPerspY,
 	&ScriptInterpreter::cmdMoveP,
@@ -667,6 +667,20 @@ bool ScriptInterpreter::cmdSetPosXY(const MacroCommand &cmd) {
 	if (cmd.args.size() < 3)
 		return true;
 	_vm->getScene()->setTalkPosXY(toInt(cmd.args[1]), toInt(cmd.args[2]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetChkPrior(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Person *person = _vm->getScene()->getPerson(cmd.args[1]);
+	if (person == nullptr) {
+		warning("ScriptInterpreter: Person %s not found", cmd.args[1].c_str());
+		return true;
+	}
+	// Original stores the value as a byte flag; JACK uses its dedicated
+	// global DAT_00857f13 and regular persons DAT_007d40dc[personIndex].
+	person->setCheckPriority((int8)toInt(cmd.args[2]) != 0);
 	return true;
 }
 

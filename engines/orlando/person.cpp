@@ -36,7 +36,7 @@
 namespace Orlando {
 
 Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _window(nullptr), _ins(nullptr), _flipped(false), _dir(kDirectionS), _time(0), _delay(0),
-	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false) {
+	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true) {
 }
 
 Person::~Person() {

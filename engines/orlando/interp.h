@@ -214,6 +214,11 @@ class ScriptInterpreter {
 	bool cmdSetPositionE(const MacroCommand &cmd);
 	bool cmdSetPosXY(const MacroCommand &cmd);
 	/**
+	 * SETCHKPRIOR <person> <enabled>
+	 * Enables or disables automatic z-order priority checks for a person.
+	 */
+	bool cmdSetChkPrior(const MacroCommand &cmd);
+	/**
 	 * BRIGHTNESS <value>
 	 * Sets the scene brightness multiplier.
 	 */

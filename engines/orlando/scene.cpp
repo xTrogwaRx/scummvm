@@ -1388,6 +1388,12 @@ void Scene::moveWindowUnder(Window *w1, Window *w2) {
 }
 
 void Scene::zSort(Person *person) {
+	// SETCHKPRIOR 0 disables the original automatic z-order check for this
+	// person (DAT_007d40dc / DAT_00857f13 in FUN_0042b660), preserving
+	// manual PUNDER*/POVER* order while walking or moving.
+	if (!person->isCheckPriorityEnabled())
+		return;
+
 	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
 		Person *p = i->_value;
 		if (p == person)
@@ -1444,6 +1450,12 @@ bool Scene::initialize() {
 	_shadowSurface = loadSurface("CIEN1.BM", 8);
 
 	_vm->getJack()->setWindow(addWindow());
+
+	// FUN_0042b660 resets the automatic priority check to enabled for JACK
+	// and every scene person at scene start; SETCHKPRIOR can then disable it.
+	_vm->getJack()->setCheckPriority(true);
+	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
+		i->_value->setCheckPriority(true);
 
 	// PCS files carry a per-person shadow flag. Values 0 and 2 disable the
 	// default mask; other values enable it (DAT_006a19b0 in the original).

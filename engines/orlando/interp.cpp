@@ -348,15 +348,23 @@ bool ScriptInterpreter::cmdWalkTo(const MacroCommand &cmd) {
 bool ScriptInterpreter::cmdRunInsertion(const MacroCommand &cmd) {
 	Common::String person = cmd.args[1];
 	Common::String insertion = cmd.args[2];
-	float speed = cmd.args.size() > 3 ? toFloat(cmd.args[3]) : 1.0f;
-	bool flip = cmd.args.size() > 4 ? toInt(cmd.args[4]) : false;
+	// The original parser stores the float argument at cmd+0x60, but the
+	// RUNINSERTION handler never reads it. Frame timing comes from the
+	// person's SETPERSONDATA animSpeed instead.
+	int flipMode = cmd.args.size() > 4 ? toInt(cmd.args[4]) : 0;
 	bool wait = waitUntilComplete(cmd);
 
 	Insertion *ins = _vm->getScene()->getInsertion(insertion);
 	Person *p = _vm->getScene()->getPerson(person);
 	if (!_macro->isWaiting()) {
+		bool flip = false;
+		if (flipMode == 1) {
+			flip = true;
+		} else if (flipMode == 2) {
+			flip = p->isFlipped();
+		}
 		p->setInsertion(ins);
-		ins->init(true, flip, _time, p, speed);
+		ins->init(true, flip, _time, p);
 		_macro->setWaiting(wait);
 		return !wait;
 	} else {

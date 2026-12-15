@@ -28,10 +28,11 @@
 #include "orlando/text_parser.h"
 #include "orlando/scene.h"
 #include "orlando/person.h"
+#include "orlando/util.h"
 
 namespace Orlando {
 
-Insertion::Insertion(const Common::String &id) : _id(id), _time(0), _curFrame(0), _playing(false), _flipped(false), _shadowSign(1), _speed(1.0f) {
+Insertion::Insertion(const Common::String &id) : _id(id), _time(0), _curFrame(0), _playing(false), _flipped(false), _shadowSign(1) {
 }
 
 Insertion::~Insertion() {
@@ -75,13 +76,12 @@ bool Insertion::load(TextParser &parser, Scene *scene) {
 	return true;
 }
 
-void Insertion::init(bool play, bool flip, uint32 time, Person *person, float speed) {
+void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
 	_playing = play;
 	_flipped = flip;
 	_shadowSign = flip ? -1 : 1;
 	_curFrame = 0;
 	_time = time;
-	_speed = (speed > 0.0f) ? speed : 1.0f;
 	person->draw(_frames[_curFrame], _flipped);
 	// This reveals hidden objects
 	person->getWindow()->setVisible(true);
@@ -102,7 +102,11 @@ bool Insertion::getShadowAnchorOffset(Common::Point &offset) const {
 
 void Insertion::nextFrame(uint32 time, Person *person) {
 	const int kMaxCatchUpSteps = 3;
-	const uint32 delay = MAX<uint32>(1, (uint32)(person->getDelay() / _speed));
+	// FUN_0042b660 resets the insertion frame timer from the person's
+	// SETPERSONDATA animSpeed value (DAT_008ace48, or DAT_00503794 for JACK).
+	// The float argument parsed by RUNINSERTION is never read by the original
+	// command handler. A zero delay advances once per main-loop iteration.
+	const uint32 delay = person->getDelay() ? person->getDelay() : kMainLoopTickMs;
 	int steps = 0;
 
 	while (_playing && time >= _time + delay && steps < kMaxCatchUpSteps) {

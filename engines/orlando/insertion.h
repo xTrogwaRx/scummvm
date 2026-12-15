@@ -46,7 +46,6 @@ class Insertion {
 	uint32 _curFrame;
 	bool _playing, _flipped;
 	int _shadowSign;
-	float _speed;
 
 public:
 	Insertion(const Common::String &id);
@@ -54,7 +53,7 @@ public:
 	bool isPlaying() const { return _playing; }
 
 	bool load(TextParser &parser, Scene *scene);
-	void init(bool play, bool flip, uint32 time, Person *person, float speed = 1.0f);
+	void init(bool play, bool flip, uint32 time, Person *person);
 	void nextFrame(uint32 time, Person *person);
 	bool getShadowAnchorOffset(Common::Point &offset) const;
 };

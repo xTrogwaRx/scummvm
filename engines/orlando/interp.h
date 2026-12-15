@@ -96,8 +96,10 @@ class ScriptInterpreter {
 	 */
 	bool cmdWalkTo(const MacroCommand &cmd);
 	/**
-	 * RUNINSERTION <person> <insertion> <?> <flip> <+->
-	 * Starts playing an insertion on a person.
+	 * RUNINSERTION <person> <insertion> <unused> <flip> <+->
+	 * Starts playing an insertion on a person. The float argument is ignored
+	 * by the original handler; frame delay uses SETPERSONDATA animSpeed.
+	 * <flip>: 0 = normal, 1 = flipped, 2 = person's current facing.
 	 */
 	bool cmdRunInsertion(const MacroCommand &cmd);
 	/**

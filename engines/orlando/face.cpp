@@ -100,9 +100,15 @@ void Face::stopTalking() {
 	_talkTimingStarted = false;
 }
 
-void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame) {
-	if (_head != nullptr)
-		graphics->drawTransparent(*_head, pos);
+void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame, bool mirrored) {
+	// SHOWFACE L uses FUN_00413dc0's sign -1 path: the source images are
+	// mirrored horizontally (46e150) and the eye/mouth X positions are
+	// mirrored inside the 132x132 window (130 - spriteWidth - offset).
+	// SHOWFACE L* sets DAT_00728110 and uses the unmirrored layout instead.
+	if (_head != nullptr) {
+		const int headX = 128 - _head->w;
+		graphics->drawTransparent(*_head, pos + Common::Point(headX, 0), Common::Rect(), mirrored, 1.0f);
+	}
 
 	// FUN_00413dc0 advances DAT_0086324e while the TALK/DIALOG cursor
 	// scheduler is active. The total cursor duration comes from the voice
@@ -143,8 +149,11 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 		eyeFrame = (blinkPhase < ARRAYSIZE(kBlinkSequence)) ? kBlinkSequence[blinkPhase] : 0;
 	}
 
-	if (_eyes[0] != nullptr)
-		graphics->drawTransparent(*_eyes[eyeFrame], pos + _eyesPos);
+	if (_eyes[0] != nullptr) {
+		const int eyeWidth = _eyes[0]->w;
+		const int eyeX = mirrored ? (128 - _eyesPos.x - eyeWidth) : _eyesPos.x;
+		graphics->drawTransparent(*_eyes[eyeFrame], pos + Common::Point(eyeX, _eyesPos.y), Common::Rect(), mirrored, 1.0f);
+	}
 
 	// DAT_005036cc is the original 10-step mouth sequence.
 	static const byte kMouthSequence[] = { 2, 0, 3, 4, 2, 1, 3, 4, 3, 1 };
@@ -152,8 +161,11 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 	if (_talkCursor < _talkLength)
 		mouthFrame = kMouthSequence[_talkCursor % ARRAYSIZE(kMouthSequence)] % ARRAYSIZE(_mouth);
 
-	if (_mouth[0] != nullptr)
-		graphics->drawTransparent(*_mouth[mouthFrame], pos + _mouthPos);
+	if (_mouth[0] != nullptr) {
+		const int mouthWidth = _mouth[0]->w;
+		const int mouthX = mirrored ? (128 - _mouthPos.x - mouthWidth) : _mouthPos.x;
+		graphics->drawTransparent(*_mouth[mouthFrame], pos + Common::Point(mouthX, _mouthPos.y), Common::Rect(), mirrored, 1.0f);
+	}
 }
 
 } // End of namespace Orlando

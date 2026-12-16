@@ -63,7 +63,7 @@ public:
 	void setTextColor(uint16 color) { _textColor = color; }
 	void startTalking(uint32 length, uint32 durationMs = 0);
 	void stopTalking();
-	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame = 0);
+	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame = 0, bool mirrored = false);
 };
 
 } // End of namespace Orlando

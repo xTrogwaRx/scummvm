@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -997,7 +997,7 @@ Person *Scene::getPerson(const Common::String &id) {
 	return _persons.getValOrDefault(id, nullptr);
 }
 
-void Scene::showFace(const Common::String &id, char side) {
+void Scene::showFace(const Common::String &id, char side, bool mirrored) {
 	Face *face = getFace(id);
 	if (face == nullptr) {
 		warning("Scene: Face %s not found", id.c_str());
@@ -1006,6 +1006,7 @@ void Scene::showFace(const Common::String &id, char side) {
 
 	if (side == 'L') {
 		_faceLeft = face;
+		_leftMirrored = mirrored;
 		_leftBlinkActive = false;
 		_leftBlinkStep = 0;
 	} else if (side == 'R') {
@@ -1225,7 +1226,7 @@ void Scene::drawUI() {
 				_leftBlinkActive = false;
 		}
 		graphics->drawBevelRect(Common::Rect(Common::Point(2, kFaceY), kFaceSize, kFaceSize), 0.5f, 2);
-		_faceLeft->draw(graphics, Common::Point(2 + 2, kFaceY + 2), time, leftEyeFrame);
+		_faceLeft->draw(graphics, Common::Point(2 + 2, kFaceY + 2), time, leftEyeFrame, _leftMirrored);
 	}
 
 	int rightEyeFrame = 0;

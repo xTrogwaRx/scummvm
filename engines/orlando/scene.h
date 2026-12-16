@@ -96,6 +96,7 @@ protected:
 	bool _rightBlinkActive;
 	uint8 _leftBlinkStep;
 	uint8 _rightBlinkStep;
+	bool _leftMirrored;
 	int _dialogPressedOption;
 	uint32 _dialogSelectTime;
 	Common::String _talkText;
@@ -241,7 +242,7 @@ public:
 	Element *getElement(const Common::String &id) { return _elements.getValOrDefault(id, nullptr); }
 	Dialog *getDialog(int id) { return _dialogs.getValOrDefault(id, nullptr); }
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
-	void showFace(const Common::String &id, char side);
+	void showFace(const Common::String &id, char side, bool mirrored = true);
 	void hideFace(char side);
 	void showDialog(Dialog *dialog, const Common::String &speaker = Common::String());
 	void hideDialog() { _activeDialog = nullptr; }

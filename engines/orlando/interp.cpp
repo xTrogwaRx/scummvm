@@ -525,7 +525,9 @@ bool ScriptInterpreter::cmdShowFace(const MacroCommand &cmd) {
 	if (cmd.args.size() < 3)
 		return true;
 
-	_vm->getScene()->showFace(cmd.args[1], cmd.args[2].firstChar());
+	const Common::String &side = cmd.args[2];
+	const bool starred = side.size() > 1 && side.lastChar() == '*';
+	_vm->getScene()->showFace(cmd.args[1], side.firstChar(), !starred);
 	return true;
 }
 

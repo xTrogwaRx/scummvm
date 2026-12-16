@@ -37,6 +37,13 @@ namespace Graphics {
 
 namespace Orlando {
 
+/** Per-frame crop/draw rectangle from a FLX type 3 chunk. */
+struct FlxFrameMeta {
+	int offsetX, offsetY;
+	int width, height;
+	FlxFrameMeta() : offsetX(0), offsetY(0), width(0), height(0) {}
+};
+
 /**
  * Represents a FLX animation file composed of a header and typed chunks containing frame data.
  * Known header format (20 bytes):
@@ -54,7 +61,9 @@ class FlxAnimation {
 	uint16 _palette[256];
 	int _fps;
 	bool _bpp16;
+	int _headerType;
 	int _frameTotal, _frameCurrent;
+	FlxFrameMeta _frameMeta;
 
 	friend class PixelIterator;
 
@@ -83,7 +92,7 @@ public:
 	 * @li 0 - Empty frame.
 	 * @li 1 - Frame.
 	 * @li 2 - RLE frame.
-	 * @li 3 - Unused.
+	 * @li 3 - Frame crop/draw rectangle (offsetX, offsetY, width, height).
 	 * @li 4 - Palette (16-bit 565 or 24-bit 888 values).
 	 * @param Looping animation (requires a continuous stream).
 	 * @return False when there's no more frames.
@@ -103,6 +112,10 @@ public:
 	int getFps() const { return _fps; }
 	/** True for 16bpp, false for 24bpp. */
 	bool is16Bpp() const { return _bpp16; }
+	/** Header byte 13: 1 = full-canvas deltas, 2 = local cropped frames, 3 = screen-aligned. */
+	int getHeaderType() const { return _headerType; }
+	/** Current type 3 crop/draw rectangle (original 6df7b4/728a86/6da258/6db114). */
+	const FlxFrameMeta &getFrameMeta() const { return _frameMeta; }
 };
 
 } // End of namespace Orlando

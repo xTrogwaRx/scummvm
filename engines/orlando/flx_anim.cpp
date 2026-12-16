@@ -57,11 +57,15 @@ public:
 				size++;
 				_repeatLen--;
 			} else {
-				uint8 byte = _parentStream->readByte();
-				if (eos())
+				if (_parentStream->eos())
 					break;
+				uint8 byte = _parentStream->readByte();
 				if (byte == 255) {
+					if (_parentStream->eos())
+						break;
 					_repeatVal = _parentStream->readByte();
+					if (_parentStream->eos())
+						break;
 					_repeatLen = _parentStream->readByte();
 				} else {
 					*ptr = byte;
@@ -131,7 +135,7 @@ public:
 
 FlxAnimation::FlxAnimation(Common::SeekableReadStream *stream, const Graphics::PixelFormat &format, DisposeAfterUse::Flag disposeAfterUse)
 	: _stream(stream), _disposeAfterUse(disposeAfterUse), _surface(nullptr), _surface8Bpp(nullptr),
-	  _fps(0), _bpp16(false), _frameTotal(0), _frameCurrent(0) {
+	  _fps(0), _bpp16(false), _headerType(0), _frameTotal(0), _frameCurrent(0), _frameMeta() {
 	memset(_palette, 0, sizeof(_palette));
 	if (stream == nullptr)
 		return;
@@ -152,9 +156,14 @@ FlxAnimation::FlxAnimation(Common::SeekableReadStream *stream, const Graphics::P
 	_surface8Bpp = (byte*)calloc(width * height, sizeof(byte));
 
 	_fps = stream->readUint16LE();
-	stream->skip(2);
+	stream->skip(1);
+	_headerType = stream->readByte();
 	_bpp16 = stream->readByte() ? true : false;
 	stream->skip(5);
+	_frameMeta.offsetX = 0;
+	_frameMeta.offsetY = 0;
+	_frameMeta.width = width;
+	_frameMeta.height = height;
 	clearSurface();
 }
 
@@ -171,6 +180,10 @@ void FlxAnimation::reset() {
 		return;
 	_stream->seek(20);
 	_frameCurrent = 0;
+	_frameMeta.offsetX = 0;
+	_frameMeta.offsetY = 0;
+	_frameMeta.width = _surface->w;
+	_frameMeta.height = _surface->h;
 	clearSurface();
 }
 
@@ -240,7 +253,18 @@ bool FlxAnimation::nextFrame(bool loop) {
 			readFrame = true;
 			break;
 		case kFlxUnknown:
-			_stream->skip(dataSize); // Not used by game
+			// Type 3 carries the current frame crop/draw rectangle:
+			// offsetX, offsetY, width, height (4 signed 16-bit values).
+			if (dataSize >= 8) {
+				_frameMeta.offsetX = _stream->readSint16LE();
+				_frameMeta.offsetY = _stream->readSint16LE();
+				_frameMeta.width = _stream->readSint16LE();
+				_frameMeta.height = _stream->readSint16LE();
+				if (dataSize > 8)
+					_stream->skip(dataSize - 8);
+			} else if (dataSize > 0) {
+				_stream->skip(dataSize);
+			}
 			break;
 		case kFlxPalette:
 			if (_bpp16) {
@@ -275,13 +299,12 @@ void FlxAnimation::decodeFrame(int pixelStart, Common::ReadStream *frame) {
 			break;
 		int write = frame->readByte();
 		pixel.skip(skip);
-        for (int j = 0; j < write; j++) {
-			byte color = frame->readByte();
-			// Hack
+		for (int j = 0; j < write; j++) {
 			if (frame->eos() || pixel.end())
 				break;
+			byte color = frame->readByte();
 			pixel.set(color);
-        }
+		}
 	}
 
 	delete frame;

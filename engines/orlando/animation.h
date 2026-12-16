@@ -44,6 +44,7 @@ class Element;
 struct AFrame {
 	Graphics::Surface *surface;
 	Common::Point offset;
+	Common::Rect srcRect;
 };
 
 enum PlayMode
@@ -69,6 +70,7 @@ class Animation {
 	Common::Array<AFrame> _frames;
 	Common::Array<FlxAnimation *> _flxAnims;
 	Common::Array<AFrame> _flxFrames;
+	mutable AFrame _flxFrame;
 	FlxAnimation *_activeFlx;
 	Scene *_scene;
 

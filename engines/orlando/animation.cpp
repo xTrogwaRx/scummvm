@@ -91,6 +91,7 @@ bool Animation::load(TextParser &parser, Scene *scene) {
 		AFrame frame;
 		frame.surface = element->loadSurface(_id, scene);
 		frame.offset = Common::Point(0, 0);
+		frame.srcRect = Common::Rect();
 		_frames.push_back(frame);
 	}
 
@@ -101,6 +102,7 @@ bool Animation::load(TextParser &parser, Scene *scene) {
 			break;
 		}
 		AFrame frame;
+		frame.srcRect = Common::Rect();
 		if (filename.hasSuffix(".FLX")) {
 			Common::File *flxFile = scene->loadFile(filename);
 			if (flxFile == nullptr)
@@ -132,6 +134,7 @@ void Animation::loadFlx(Common::SeekableReadStream *flx, Scene *scene, uint32 ti
 	AFrame frame;
 	frame.surface = anim->getSurface();
 	frame.offset = Common::Point(0, 0);
+	frame.srcRect = Common::Rect();
 	_flxFrames.push_back(frame);
 	const int fps = anim->getFps();
 	const int delay = fps > 0 ? 1000 / fps : kLogicTickMs;
@@ -460,7 +463,33 @@ const AFrame *Animation::getFrame() const {
 		int idx = _flxEntry;
 		if (idx < 0 || idx >= (int)_flxFrames.size())
 			idx = 0;
-		return &_flxFrames[idx];
+		_flxFrame = _flxFrames[idx];
+		if (idx < (int)_flxAnims.size() && _flxAnims[idx] != nullptr) {
+			FlxAnimation *flx = _flxAnims[idx];
+			const FlxFrameMeta &meta = flx->getFrameMeta();
+			if (meta.width > 0 && meta.height > 0) {
+				const int type = flx->getHeaderType();
+				if (type == 3) {
+					// Screen-aligned FLX: decoded buffer is drawn at the element
+					// origin without the type 3 draw offset.
+					_flxFrame.offset = Common::Point(0, 0);
+					_flxFrame.srcRect = Common::Rect(meta.offsetX, meta.offsetY,
+						meta.offsetX + meta.width, meta.offsetY + meta.height);
+				} else if (type == 2) {
+					// Local cropped frames live at the top-left of the decode
+					// canvas but are blitted at the type 3 offset.
+					_flxFrame.offset = Common::Point(meta.offsetX, meta.offsetY);
+					_flxFrame.srcRect = Common::Rect(0, 0, meta.width, meta.height);
+				} else {
+					// Full-canvas delta frames: crop the current bounding box and
+					// blit it at element position + type 3 offset.
+					_flxFrame.offset = Common::Point(meta.offsetX, meta.offsetY);
+					_flxFrame.srcRect = Common::Rect(meta.offsetX, meta.offsetY,
+						meta.offsetX + meta.width, meta.offsetY + meta.height);
+				}
+			}
+		}
+		return &_flxFrame;
 	}
 	if (_frames.empty())
 		return nullptr;

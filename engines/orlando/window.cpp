@@ -66,7 +66,7 @@ void Window::setClip(const Common::Rect &clip) {
 	_clip = clip;
 }
 
-void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale, float brightness) {
+void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale, float brightness, const Common::Rect *srcRect) {
 	const Common::Rect bounds(0, 0, _surface->w, _surface->h);
 
 	// CHWINDOW (FUN_00413390 -> FUN_00479e10) sets the window clip
@@ -89,30 +89,37 @@ void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos
 	_lastDrawRect = Common::Rect();
 
 	if (surface != nullptr) {
-		Common::Rect srcRect(surface->w, surface->h);
-		Common::Rect destRect(surface->w * scale, surface->h * scale);
-		destRect.moveTo(pos - _pos);
-		_surface->transBlitFrom(*surface, srcRect, destRect, 0, flipped);
+		Common::Rect sourceRect;
+		if (srcRect != nullptr && !srcRect->isEmpty())
+			sourceRect = *srcRect;
+		else
+			sourceRect = Common::Rect(surface->w, surface->h);
+		sourceRect.clip(Common::Rect(surface->w, surface->h));
+		if (!sourceRect.isEmpty()) {
+			Common::Rect destRect((int)(sourceRect.width() * scale), (int)(sourceRect.height() * scale));
+			destRect.moveTo(pos - _pos);
+			_surface->transBlitFrom(*surface, sourceRect, destRect, 0, flipped);
 
-		_lastDrawRect = destRect;
-		_lastDrawRect.clip(bounds);
+			_lastDrawRect = destRect;
+			_lastDrawRect.clip(bounds);
 
-		// The original scales the PBM palette of person/insertion frames
-		// before blitting them; raw background/element surfaces stay
-		// undarkened. Applying the same scaling to the copied sprite
-		// pixels in the window gives the same result without mutating
-		// shared frame surfaces.
-		if (brightness < 1.0f) {
-			Common::Rect brightRect = destRect;
-			brightRect.clip(bounds);
-			if (!brightRect.isEmpty()) {
-				uint16 *pixels = (uint16 *)_surface->getPixels();
-				const int pitch = _surface->pitch / 2;
-				for (int y = brightRect.top; y < brightRect.bottom; y++) {
-					uint16 *row = pixels + y * pitch;
-					for (int x = brightRect.left; x < brightRect.right; x++) {
-						if (row[x] != 0)
-							row[x] = scaleBrightness(row[x], brightness);
+			// The original scales the PBM palette of person/insertion frames
+			// before blitting them; raw background/element surfaces stay
+			// undarkened. Applying the same scaling to the copied sprite
+			// pixels in the window gives the same result without mutating
+			// shared frame surfaces.
+			if (brightness < 1.0f) {
+				Common::Rect brightRect = destRect;
+				brightRect.clip(bounds);
+				if (!brightRect.isEmpty()) {
+					uint16 *pixels = (uint16 *)_surface->getPixels();
+					const int pitch = _surface->pitch / 2;
+					for (int y = brightRect.top; y < brightRect.bottom; y++) {
+						uint16 *row = pixels + y * pitch;
+						for (int x = brightRect.left; x < brightRect.right; x++) {
+							if (row[x] != 0)
+								row[x] = scaleBrightness(row[x], brightness);
+						}
 					}
 				}
 			}

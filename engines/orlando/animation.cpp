@@ -34,7 +34,7 @@
 
 namespace Orlando {
 
-Animation::Animation(const Common::String &id) : _id(id), _activeFlx(nullptr), _mode(kPlayRecOnce),
+Animation::Animation(const Common::String &id) : _id(id), _activeFlx(nullptr), _scene(nullptr), _mode(kPlayRecOnce),
 	_curFrame(0), _curRecord(0), _recordPos(0), _dir(1), _flxEntry(0),
 	_time(0), _delay(0), _reloadDelay(0), _playing(false), _loop(false), _rec(false),
 	_stopAtNegative(false), _hasBackup(false), _paused(false), _pausedAt(0),
@@ -60,6 +60,7 @@ bool Animation::load(TextParser &parser, Scene *scene) {
 		warning("Animation: Missing element '%s'", _id.c_str());
 		return false;
 	}
+	_scene = scene;
 
 	parser.readInt();
 	while (!parser.eof()) {
@@ -125,6 +126,7 @@ bool Animation::load(TextParser &parser, Scene *scene) {
 }
 
 void Animation::loadFlx(Common::SeekableReadStream *flx, Scene *scene, uint32 time) {
+	_scene = scene;
 	FlxAnimation *anim = new FlxAnimation(flx, scene->getGraphicsManager()->kScreenFormat);
 	_flxAnims.push_back(anim);
 	AFrame frame;
@@ -145,7 +147,6 @@ void Animation::play(bool reverse, int delay, PlayMode mode, int rec, uint32 tim
 	_dir = reverse ? -1 : 1;
 	_loop = (mode == kPlayLoop || mode == kPlayRecLoop || mode == kPlayFlxLoop);
 	_rec = (mode == kPlayRecOnce || mode == kPlayRecLoop);
-	_curRecord = rec;
 	_recordPos = 0;
 	_curFrame = 0;
 	_flxEntry = 0;
@@ -189,6 +190,7 @@ void Animation::play(bool reverse, int delay, PlayMode mode, int rec, uint32 tim
 			warning("Animation: '%s' has no frames", _id.c_str());
 			return;
 		}
+		_curRecord = rec;
 		_recordPos = reverse ? (int)_records[rec].size() - 1 : 0;
 		int raw = _records[rec][_recordPos];
 		_curFrame = ABS(raw) - 1;
@@ -274,6 +276,24 @@ void Animation::nextFrame(uint32 time, const Element *element) {
 	while (_playing && time >= _time + _delay && steps < kMaxCatchUpSteps) {
 		uint32 interval = _delay;
 		_time += interval;
+
+		// b660 checks ANIMAEFFECT entries before drawing/decoding each frame:
+		// REC modes compare the record position, normal modes compare the
+		// zero-based physical frame, and FLX modes compare the frame counter.
+		int frameKey = _curFrame;
+		if (_mode == kPlayFlxOnce || _mode == kPlayFlxLoop) {
+			frameKey = 0;
+			if (_activeFlx != nullptr) {
+				const int total = _activeFlx->getTotalFrames();
+				int current = _activeFlx->getFrame();
+				if (total > 0 && current >= total)
+					current = 0;
+				frameKey = current;
+			}
+		} else if (_rec) {
+			frameKey = _recordPos;
+		}
+		triggerEffects(frameKey);
 
 		if (_mode == kPlayFlxOnce || _mode == kPlayFlxLoop) {
 			if (_activeFlx == nullptr || !_activeFlx->nextFrame(_mode == kPlayFlxLoop)) {
@@ -365,6 +385,40 @@ void Animation::setDelay(int delay) {
 void Animation::clearBuffer() {
 	for (Common::Array<FlxAnimation *>::const_iterator i = _flxAnims.begin(); i != _flxAnims.end(); ++i)
 		(*i)->clearSurface();
+}
+
+void Animation::addEffect(int record, int frame, const Common::String &sound, int channel, int volume) {
+	// Parser cmd[0x2b] (the second numeric argument after the sound name) is
+	// stored by FUN_0041a2c0's parser but the ANIMAEFFECT handler never copies
+	// it into the event arrays; only channel (cmd[0x2a]) and volume
+	// (cmd[0x2f]) are used.
+	AnimEffect effect;
+	effect.record = record;
+	effect.frame = frame;
+	effect.sound = sound;
+	effect.channel = channel;
+	effect.volume = volume;
+	_effects.push_back(effect);
+}
+
+void Animation::triggerEffects(int frameKey) {
+	if (_scene == nullptr)
+		return;
+
+	// FUN_0042b660 compares DAT_008a69c8 (trigger frame/record position) and
+	// DAT_006c14a8 (record index) against the animation's current state, then
+	// calls FUN_004075d0 for every match. FUN_004075d0 accepts volume 0..64,
+	// doubles it and clamps to 64; channel 0 starts both channels 1 and 2.
+	for (Common::Array<AnimEffect>::const_iterator i = _effects.begin(); i != _effects.end(); ++i) {
+		if (i->frame != frameKey || i->record != _curRecord)
+			continue;
+		if (i->volume < 0 || i->volume > 64)
+			continue;
+		int volume = i->volume * 2;
+		if (volume > 64)
+			volume = 64;
+		_scene->playSoundEffect(i->sound, i->channel, volume);
+	}
 }
 
 void Animation::showFrame(int frame, const Element *element) {

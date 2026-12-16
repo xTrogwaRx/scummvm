@@ -123,7 +123,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdStayDef,
 	&ScriptInterpreter::cmdUnLock,
 	&ScriptInterpreter::cmdUnknown, // CursorAs: unused
-	&ScriptInterpreter::cmdUnknown, // AnimaEffect
+	&ScriptInterpreter::cmdAnimaEffect,
 	&ScriptInterpreter::cmdUnknown, // SetArea
 	&ScriptInterpreter::cmdUnknown, // SetSpecArea
 	&ScriptInterpreter::cmdWaitToAnimaFrame,
@@ -396,6 +396,28 @@ bool ScriptInterpreter::cmdClearAnimaBuffer(const MacroCommand &cmd) {
 	Element *element = _vm->getScene()->getElement(cmd.args[1]);
 	if (element != nullptr && element->getAnimation() != nullptr)
 		element->getAnimation()->clearBuffer();
+	return true;
+}
+
+bool ScriptInterpreter::cmdAnimaEffect(const MacroCommand &cmd) {
+	if (cmd.args.size() < 8)
+		return true;
+
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	Animation *anima = element != nullptr ? element->getAnimation() : nullptr;
+	if (anima == nullptr)
+		return true;
+
+	// ANIMAEFFECT <anim> <record> <frame/pos> <sound> <channel> <unused> <volume>
+	// Original parser resolves cmd[0x2d] from the sound name; handler stores
+	// cmd[0x29] (frame/pos), cmd[0x2a] (channel), cmd[0x2d] (sound),
+	// cmd[0x2e] (record) and cmd[0x2f] (volume). cmd[0x2b] is ignored.
+	const int record = toInt(cmd.args[2]);
+	const int frame = toInt(cmd.args[3]);
+	const Common::String &sound = cmd.args[4];
+	const int channel = toInt(cmd.args[5]);
+	const int volume = toInt(cmd.args[7]);
+	anima->addEffect(record, frame, sound, channel, volume);
 	return true;
 }
 

@@ -70,6 +70,19 @@ class Animation {
 	Common::Array<FlxAnimation *> _flxAnims;
 	Common::Array<AFrame> _flxFrames;
 	FlxAnimation *_activeFlx;
+	Scene *_scene;
+
+	/** Event registered by ANIMAEFFECT (original arrays DAT_008a69c8 etc.). */
+	struct AnimEffect {
+		int record;
+		int frame;
+		Common::String sound;
+		int channel;
+		int volume;
+
+		AnimEffect() : record(0), frame(0), channel(0), volume(0) {}
+	};
+	Common::Array<AnimEffect> _effects;
 
 	PlayMode _mode;
 	int _curFrame, _curRecord, _recordPos, _dir, _flxEntry;
@@ -86,6 +99,7 @@ class Animation {
 
 	uint32 effectiveReloadDelay() const;
 	void advance(uint32 time);
+	void triggerEffects(int frameKey);
 	void saveState();
 	void restoreState();
 public:
@@ -103,6 +117,7 @@ public:
 	void stopAtNegative() { _stopAtNegative = true; }
 	void setDelay(int delay);
 	void clearBuffer();
+	void addEffect(int record, int frame, const Common::String &sound, int channel, int volume);
 	void showFrame(int frame, const Element *element);
 	void setFrame(int first, int second, const Element *element);
 	int getCurrentPhysicalFrame() const { return _curFrame; }

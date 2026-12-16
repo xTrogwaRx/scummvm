@@ -121,6 +121,13 @@ class ScriptInterpreter {
 	/** CLEARANIMABUFFER <id> clears the decoded FLX frame buffer. */
 	bool cmdClearAnimaBuffer(const MacroCommand &cmd);
 	/**
+	 * ANIMAEFFECT <anim> <record> <frame/pos> <sound> <channel> <unused> <volume>
+	 * Registers a sound effect triggered when the animation reaches the given
+	 * record position/frame/FLX frame. Volume is 0..64 and is doubled/clamped
+	 * by the original sound handler; the sixth argument is ignored.
+	 */
+	bool cmdAnimaEffect(const MacroCommand &cmd);
+	/**
 	 * WALKTO <person> <x> <y> <+->
 	 * Moves a person on the scene.
 	 */

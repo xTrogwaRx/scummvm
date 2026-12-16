@@ -67,22 +67,45 @@ class Animation {
 	Common::String _id;
 	Common::Array<Record> _records;
 	Common::Array<AFrame> _frames;
-	FlxAnimation *_flx;
+	Common::Array<FlxAnimation *> _flxAnims;
+	Common::Array<AFrame> _flxFrames;
+	FlxAnimation *_activeFlx;
 
-	int _curFrame, _curRecord, _dir;
-	uint32 _time, _delay, _begin, _end;
+	PlayMode _mode;
+	int _curFrame, _curRecord, _recordPos, _dir, _flxEntry;
+	uint32 _time, _delay, _reloadDelay;
 	bool _playing, _loop, _rec;
+	bool _stopAtNegative;
+
+	bool _hasBackup, _paused;
+	uint32 _pausedAt;
+	PlayMode _savedMode;
+	int _savedDir, _savedCurFrame, _savedCurRecord, _savedRecordPos, _savedFlxEntry;
+	bool _savedLoop, _savedRec;
+	uint32 _savedDelay, _savedReloadDelay;
+
+	uint32 effectiveReloadDelay() const;
+	void advance(uint32 time);
+	void saveState();
+	void restoreState();
 public:
 	Animation(const Common::String &id);
 	~Animation();
 	void addFrame(const AFrame &frame) { _frames.push_back(frame); }
-	bool isPlaying() { return _playing; }
-	void setPlaying(bool playing) { _playing = playing; }
+	bool isPlaying() const { return _playing; }
 
 	bool load(TextParser &parser, Scene *scene);
 	void loadFlx(Common::SeekableReadStream *flx, Scene *scene, uint32 time);
 	void play(bool reverse, int delay, PlayMode mode, int rec, uint32 time);
 	void nextFrame(uint32 time, const Element *element);
+	void stop(uint32 time);
+	void continuePlay(uint32 time);
+	void stopAtNegative() { _stopAtNegative = true; }
+	void setDelay(int delay);
+	void clearBuffer();
+	void showFrame(int frame, const Element *element);
+	void setFrame(int first, int second, const Element *element);
+	int getCurrentPhysicalFrame() const { return _curFrame; }
 	const AFrame *getFrame() const;
 };
 

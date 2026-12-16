@@ -78,8 +78,10 @@ void Element::update(uint32 time) const {
 void Element::draw() const {
 	if (_anim != nullptr) {
 		const AFrame *frame = _anim->getFrame();
-		Graphics::Surface *surface = frame->surface;
-		_window->drawFrom(surface, _pos + frame->offset);
+		if (frame != nullptr)
+			_window->drawFrom(frame->surface, _pos + frame->offset);
+		else
+			_window->drawFrom(nullptr, _pos);
 	} else if (_surface != nullptr) {
 		_window->drawFrom(_surface, _pos);
 	}

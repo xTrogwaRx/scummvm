@@ -71,7 +71,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdHideFace,
 	&ScriptInterpreter::cmdLet,
 	&ScriptInterpreter::cmdIf,
-	&ScriptInterpreter::cmdUnknown, // ShowAnimaFrame
+	&ScriptInterpreter::cmdShowAnimaFrame,
 	&ScriptInterpreter::cmdPOverE,
 	&ScriptInterpreter::cmdEffect,
 	&ScriptInterpreter::cmdEffectVolume,
@@ -100,8 +100,8 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdMoveP,
 	&ScriptInterpreter::cmdUnknown, // StopAnimaFrame: unused
 	&ScriptInterpreter::cmdSetDialog,
-	&ScriptInterpreter::cmdUnknown, // StopAnimaNeg
-	&ScriptInterpreter::cmdUnknown, // SetAnimaFrame
+	&ScriptInterpreter::cmdStopAnimaNeg,
+	&ScriptInterpreter::cmdSetAnimaFrame,
 	&ScriptInterpreter::cmdDeactiveSelf,
 	&ScriptInterpreter::cmdEOverE,
 	&ScriptInterpreter::cmdMusic,
@@ -118,7 +118,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdStay,
 	&ScriptInterpreter::cmdUnknown, // GameOver: unused
 	&ScriptInterpreter::cmdMoveE, // TODO: MoveEP
-	&ScriptInterpreter::cmdUnknown, // WaitWhileAnima
+	&ScriptInterpreter::cmdWaitWhileAnima,
 	&ScriptInterpreter::cmdUnknown, // ShowFrameDir: unused
 	&ScriptInterpreter::cmdStayDef,
 	&ScriptInterpreter::cmdUnLock,
@@ -126,7 +126,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // AnimaEffect
 	&ScriptInterpreter::cmdUnknown, // SetArea
 	&ScriptInterpreter::cmdUnknown, // SetSpecArea
-	&ScriptInterpreter::cmdUnknown, // WaitToAnimaFrame
+	&ScriptInterpreter::cmdWaitToAnimaFrame,
 	&ScriptInterpreter::cmdUnknown, // ScrollMarginL
 	&ScriptInterpreter::cmdUnknown, // ScrollMarginR
 	&ScriptInterpreter::cmdOutMacro,
@@ -160,12 +160,12 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // BlockMacro
 	&ScriptInterpreter::cmdUnknown, // UnBlockMacro
 	&ScriptInterpreter::cmdUnknown, // PinArea
-	&ScriptInterpreter::cmdUnknown, // AnimaDelay
+	&ScriptInterpreter::cmdAnimaDelay,
 	&ScriptInterpreter::cmdUnknown, // Random
 	&ScriptInterpreter::cmdDeactiveMacro,
 	&ScriptInterpreter::cmdUnknown, // Mixing: unused
 	&ScriptInterpreter::cmdUnknown, // RefreshScreen
-	&ScriptInterpreter::cmdUnknown, // ClearAnimaBuffer
+	&ScriptInterpreter::cmdClearAnimaBuffer,
 	&ScriptInterpreter::cmdRunAvx,
 	&ScriptInterpreter::cmdUnknown, // JackTempo
 	&ScriptInterpreter::cmdUnknown, // ClearMenuBar
@@ -295,14 +295,24 @@ bool ScriptInterpreter::cmdSetPersonData(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdAnima(const MacroCommand &cmd) {
+	if (cmd.args.size() < 6)
+		return true;
 	Common::String anim = cmd.args[1];
 	bool reverse = (cmd.args[2] == "1");
 	int delay = logicTicksToMs(toInt(cmd.args[3]));
 	PlayMode mode = (PlayMode)toInt(cmd.args[4]);
-	int rec = toInt(cmd.args[5]);
+	// The parser only reads the record/FLX entry argument for modes 3..6.
+	int rec = 0;
+	if (mode >= kPlayRecOnce && mode <= kPlayFlxLoop && cmd.args.size() > 5)
+		rec = toInt(cmd.args[5]);
 	bool wait = waitUntilComplete(cmd);
 
-	Animation *anima = _vm->getScene()->getElement(anim)->getAnimation();
+	Element *element = _vm->getScene()->getElement(anim);
+	Animation *anima = element != nullptr ? element->getAnimation() : nullptr;
+	if (anima == nullptr) {
+		warning("ScriptInterpreter: Animation %s not found", anim.c_str());
+		return true;
+	}
 	if (!_macro->isWaiting()) {
 		anima->play(reverse, delay, mode, rec, _time);
 		_macro->setWaiting(wait);
@@ -318,9 +328,74 @@ bool ScriptInterpreter::cmdAnima(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdStopAnima(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
 	Common::String anim = cmd.args[1];
 
-	_vm->getScene()->getElement(anim)->getAnimation()->setPlaying(false);
+	Element *element = _vm->getScene()->getElement(anim);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->stop(_time);
+	return true;
+}
+
+bool ScriptInterpreter::cmdStopAnimaNeg(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->stopAtNegative();
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetAnimaFrame(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->setFrame(toInt(cmd.args[2]), toInt(cmd.args[3]), element);
+	return true;
+}
+
+bool ScriptInterpreter::cmdShowAnimaFrame(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->showFrame(toInt(cmd.args[2]), element);
+	return true;
+}
+
+bool ScriptInterpreter::cmdWaitWhileAnima(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	Animation *anima = element != nullptr ? element->getAnimation() : nullptr;
+	return anima == nullptr || !anima->isPlaying();
+}
+
+bool ScriptInterpreter::cmdWaitToAnimaFrame(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	Animation *anima = element != nullptr ? element->getAnimation() : nullptr;
+	return anima == nullptr || anima->getCurrentPhysicalFrame() == toInt(cmd.args[2]);
+}
+
+bool ScriptInterpreter::cmdAnimaDelay(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->setDelay(logicTicksToMs(toInt(cmd.args[2])));
+	return true;
+}
+
+bool ScriptInterpreter::cmdClearAnimaBuffer(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->clearBuffer();
 	return true;
 }
 
@@ -1009,9 +1084,13 @@ bool ScriptInterpreter::cmdIncc(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdContinueAnima(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
 	Common::String anim = cmd.args[1];
 
-	_vm->getScene()->getElement(anim)->getAnimation()->setPlaying(true);
+	Element *element = _vm->getScene()->getElement(anim);
+	if (element != nullptr && element->getAnimation() != nullptr)
+		element->getAnimation()->continuePlay(_time);
 	return true;
 }
 

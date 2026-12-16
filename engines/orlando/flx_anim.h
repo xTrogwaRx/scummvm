@@ -89,10 +89,16 @@ public:
 	 * @return False when there's no more frames.
 	 */
 	bool nextFrame(bool loop = false);
+	/** Rewinds the stream to the first frame and clears the decoded surface. */
+	void reset();
+	/** Clears the decoded surface to transparent pixels. */
+	void clearSurface();
 	/** Returns a pointer to the last decoded frame contents. */
 	Graphics::Surface *getSurface() const { return _surface; }
 	/** Returns the current frame number. */
 	int getFrame() const { return _frameCurrent; }
+	/** Returns the number of frames declared in the FLX header. */
+	int getTotalFrames() const { return _frameTotal; }
 	/** Returns the playback frames per second. */
 	int getFps() const { return _fps; }
 	/** True for 16bpp, false for 24bpp. */

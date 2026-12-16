@@ -130,7 +130,9 @@ public:
 };
 
 FlxAnimation::FlxAnimation(Common::SeekableReadStream *stream, const Graphics::PixelFormat &format, DisposeAfterUse::Flag disposeAfterUse)
-	: _stream(stream), _disposeAfterUse(disposeAfterUse), _surface(nullptr), _surface8Bpp(nullptr), _frameCurrent(0) {
+	: _stream(stream), _disposeAfterUse(disposeAfterUse), _surface(nullptr), _surface8Bpp(nullptr),
+	  _fps(0), _bpp16(false), _frameTotal(0), _frameCurrent(0) {
+	memset(_palette, 0, sizeof(_palette));
 	if (stream == nullptr)
 		return;
 
@@ -153,6 +155,23 @@ FlxAnimation::FlxAnimation(Common::SeekableReadStream *stream, const Graphics::P
 	stream->skip(2);
 	_bpp16 = stream->readByte() ? true : false;
 	stream->skip(5);
+	clearSurface();
+}
+
+void FlxAnimation::clearSurface() {
+	if (_surface == nullptr)
+		return;
+	memset(_surface->getPixels(), 0, _surface->pitch * _surface->h);
+	if (_surface8Bpp != nullptr)
+		memset(_surface8Bpp, 0, _surface->w * _surface->h);
+}
+
+void FlxAnimation::reset() {
+	if (_stream == nullptr || _surface == nullptr)
+		return;
+	_stream->seek(20);
+	_frameCurrent = 0;
+	clearSurface();
 }
 
 FlxAnimation::~FlxAnimation() {
@@ -175,14 +194,14 @@ bool FlxAnimation::nextFrame(bool loop) {
 		kFlxPalette = 4
 	};
 
-	if (_frameCurrent == _frameTotal) {
+	if (_stream == nullptr || _surface == nullptr)
+		return false;
+
+	if (_frameCurrent >= _frameTotal) {
 		if (!loop) {
 			return false;
 		} else {
-			_stream->seek(20);
-			_frameCurrent = 0;
-			PixelIterator pixel(this);
-			pixel.clear();
+			reset();
 		}
 	}
 

@@ -87,9 +87,39 @@ class ScriptInterpreter {
 	bool cmdAnima(const MacroCommand &cmd);
 	/**
 	 * STOPANIMA <id>
-	 * Pauses animation <id>.
+	 * Pauses animation <id>, preserving its current frame, record position,
+	 * mode, direction, delay and remaining timer in a backup slot.
 	 */
 	bool cmdStopAnima(const MacroCommand &cmd);
+	/**
+	 * STOPANIMANEG <id>
+	 * Requests animation <id> to stop at the next negative record entry.
+	 */
+	bool cmdStopAnimaNeg(const MacroCommand &cmd);
+	/**
+	 * SETANIMAFRAME <id> <arg1> <arg2>
+	 * Selects a record position (modes 3/4) or physical frame and redraws it.
+	 */
+	bool cmdSetAnimaFrame(const MacroCommand &cmd);
+	/**
+	 * SHOWANIMAFRAME <id> <frame>
+	 * Draws one physical frame without starting playback.
+	 */
+	bool cmdShowAnimaFrame(const MacroCommand &cmd);
+	/**
+	 * WAITWHILEANIMA <id>
+	 * Waits while animation <id> is still active.
+	 */
+	bool cmdWaitWhileAnima(const MacroCommand &cmd);
+	/**
+	 * WAITTOANIMAFRAME <id> <frame>
+	 * Waits until animation <id> reaches the given physical frame.
+	 */
+	bool cmdWaitToAnimaFrame(const MacroCommand &cmd);
+	/** ANIMADELAY <id> <ticks> changes the reload delay in 15 ms ticks. */
+	bool cmdAnimaDelay(const MacroCommand &cmd);
+	/** CLEARANIMABUFFER <id> clears the decoded FLX frame buffer. */
+	bool cmdClearAnimaBuffer(const MacroCommand &cmd);
 	/**
 	 * WALKTO <person> <x> <y> <+->
 	 * Moves a person on the scene.
@@ -355,7 +385,7 @@ class ScriptInterpreter {
 	bool cmdIncc(const MacroCommand &cmd);
 	/**
 	 * CONTINUEANIMA <id>
-	 * Resumes animation <id>.
+	 * Restores the state saved by STOPANIMA and resumes animation <id>.
 	 */
 	bool cmdContinueAnima(const MacroCommand &cmd);
 	/**

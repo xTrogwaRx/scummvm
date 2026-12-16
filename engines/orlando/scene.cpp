@@ -1200,13 +1200,16 @@ void Scene::drawUI() {
 
 	// b660's idle blink branches (DAT_00524e66 for the left face modulo
 	// 150, DAT_00524e6c for the right face modulo 160). Each blink runs for
-	// 25 frames and cycles DAT_005036c4 [0,1,2,1,0]. A side marked by
-	// FUN_00413cc0 is skipped here while its talking blink comes from
-	// FUN_00413dc0's cursor.
+	// 25 frames. The original divides the step by 5 (EAX after IDIV) and
+	// uses that quotient as DAT_005036c4 index [0,1,2,1,0], so every eye
+	// frame is held for 5 main-loop frames and the blink happens once.
+	// A side marked by FUN_00413cc0 is skipped here while its talking blink
+	// comes from FUN_00413dc0's cursor.
 	static const byte kBlinkSequence[] = { 0, 1, 2, 1, 0 };
 	static const uint32 kLeftBlinkInterval = 150;
 	static const uint32 kRightBlinkInterval = 160;
 	static const uint8 kBlinkDuration = 25;
+	static const uint8 kBlinkFrameHold = 5;
 	const uint32 blinkCounter = _vm->getBlinkFrameCounter();
 
 	int leftEyeFrame = 0;
@@ -1216,7 +1219,7 @@ void Scene::drawUI() {
 			_leftBlinkStep = 0;
 		}
 		if (_leftBlinkActive && _talkFaceSide != 'L') {
-			leftEyeFrame = kBlinkSequence[_leftBlinkStep % ARRAYSIZE(kBlinkSequence)];
+			leftEyeFrame = kBlinkSequence[_leftBlinkStep / kBlinkFrameHold];
 			_leftBlinkStep++;
 			if (_leftBlinkStep == kBlinkDuration)
 				_leftBlinkActive = false;
@@ -1232,7 +1235,7 @@ void Scene::drawUI() {
 			_rightBlinkStep = 0;
 		}
 		if (_rightBlinkActive && _talkFaceSide != 'R') {
-			rightEyeFrame = kBlinkSequence[_rightBlinkStep % ARRAYSIZE(kBlinkSequence)];
+			rightEyeFrame = kBlinkSequence[_rightBlinkStep / kBlinkFrameHold];
 			_rightBlinkStep++;
 			if (_rightBlinkStep == kBlinkDuration)
 				_rightBlinkActive = false;

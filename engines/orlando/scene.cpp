@@ -1504,29 +1504,94 @@ void Scene::moveWindowUnder(Window *w1, Window *w2) {
 
 void Scene::zSort(Person *person) {
 	// SETCHKPRIOR 0 disables the original automatic z-order check for this
-	// person (DAT_007d40dc / DAT_00857f13 in FUN_0042b660), preserving
-	// manual PUNDER*/POVER* order while walking or moving.
+	// person (DAT_00856f13 for JACK, DAT_007d30dc[] for scene persons).
 	if (!person->isCheckPriorityEnabled())
 		return;
+	Person *jack = _vm->getJack();
+	Window *currentWindow = person->getWindow();
+	if (currentWindow == nullptr || !currentWindow->isVisible())
+		return;
+	const bool currentIsJack = (person == jack);
 
-	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
-		Person *p = i->_value;
-		if (p == person)
-			continue;
-		if (p->isUnder(person->getPosition()) && p->getWindow()->isOver(person->getWindow())) {
-			moveWindowUnder(p->getWindow(), person->getWindow());
-		} else if (p->isOver(person->getPosition()) && p->getWindow()->isUnder(person->getWindow())) {
-			moveWindowOver(p->getWindow(), person->getWindow());
+	auto moveCurrentUnder = [&](Window *otherWindow) {
+		const uint32 currentOrder = currentWindow->getOrder();
+		const uint32 otherOrder = otherWindow->getOrder();
+		if (otherOrder < currentOrder)
+			moveWindowUnder(currentWindow, otherWindow);
+	};
+	auto moveCurrentOver = [&](Window *otherWindow) {
+		const uint32 currentOrder = currentWindow->getOrder();
+		const uint32 otherOrder = otherWindow->getOrder();
+		if (otherOrder > currentOrder)
+			moveWindowOver(currentWindow, otherWindow);
+	};
+
+	auto sortAgainstPerson = [&](Person *other) {
+		if (other == person || other == nullptr)
+			return;
+		Window *otherWindow = other->getWindow();
+		if (otherWindow == nullptr || !otherWindow->isVisible())
+			return;
+		const float currentY = person->getPosition().y;
+		const float otherY = other->getPosition().y;
+		if (currentY < otherY)
+			moveCurrentUnder(otherWindow);
+		else if (currentY > otherY)
+			moveCurrentOver(otherWindow);
+	};
+
+	auto sortAgainstElement = [&](Element *element) {
+		if (element == nullptr)
+			return;
+		Window *elementWindow = element->getWindow();
+		if (elementWindow == nullptr || !elementWindow->isVisible())
+			return;
+		const Vector2 pos = person->getPosition();
+		const int px = (int)pos.x;
+		const int py = (int)pos.y;
+
+		if (currentIsJack) {
+			// Original FUN_0042b660 JACK branch uses the bounding-vertex
+			// shortcuts before the polygon edge tests.
+			if (element->priorityAboveAllVertices(py)) {
+				moveCurrentUnder(elementWindow);
+				return;
+			}
+			if (element->priorityBelowAllVertices(py)) {
+				moveCurrentOver(elementWindow);
+				return;
+			}
 		}
-	}
-	for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
-		Element *element = i->_value;
-		if (element->isUnder(person->getPosition()) && element->getWindow()->isOver(person->getWindow())) {
-			moveWindowUnder(element->getWindow(), person->getWindow());
-		} else if (element->isOver(person->getPosition()) && element->getWindow()->isUnder(person->getWindow())) {
-			moveWindowOver(element->getWindow(), person->getWindow());
+
+		const bool aboveRight = element->priorityAboveRightEdges(px, py);
+		if (aboveRight) {
+			if (!element->priorityBelowLeftEdges(px, py))
+				moveCurrentUnder(elementWindow);
+		} else if (element->priorityBelowLeftEdges(px, py)) {
+			moveCurrentOver(elementWindow);
 		}
+	};
+
+	if (currentIsJack) {
+		for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
+			sortAgainstPerson(i->_value);
+	} else {
+		if (jack != nullptr && jack != person) {
+			Window *jackWindow = jack->getWindow();
+			if (jackWindow != nullptr && jackWindow->isVisible()) {
+				const float currentY = person->getPosition().y;
+				const float jackY = jack->getPosition().y;
+				if (currentY < jackY)
+					moveCurrentUnder(jackWindow);
+				else if (currentY > jackY)
+					moveCurrentOver(jackWindow);
+			}
+		}
+		for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
+			sortAgainstPerson(i->_value);
 	}
+	for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i)
+		sortAgainstElement(i->_value);
 }
 
 bool Scene::initialize() {

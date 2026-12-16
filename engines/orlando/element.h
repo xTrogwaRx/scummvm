@@ -79,6 +79,10 @@ public:
 	bool contains(const Common::Point &pos) const;
 	bool isOver(const Common::Point &pos) const;
 	bool isUnder(const Common::Point &pos) const;
+	bool priorityAboveAllVertices(int y) const;
+	bool priorityBelowAllVertices(int y) const;
+	bool priorityAboveRightEdges(int x, int y) const;
+	bool priorityBelowLeftEdges(int x, int y) const;
 	Common::Rect getDrawRegion() const;
 	Quad getWalkRegion() const;
 };

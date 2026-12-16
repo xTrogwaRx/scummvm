@@ -120,6 +120,68 @@ bool Element::isUnder(const Common::Point &pos) const {
 	return _pos.y + baseY < pos.y;
 }
 
+/** Original FUN_004031c0: point Y is above (<=) every quad vertex. */
+bool Element::priorityAboveAllVertices(int y) const {
+	for (uint32 i = 0; i < _walkRegion.kPoints; i++) {
+		if (y > _pos.y + _walkRegion.p[i].y)
+			return false;
+	}
+	return true;
+}
+
+/** Original FUN_00403240: point Y is below (>=) every quad vertex. */
+bool Element::priorityBelowAllVertices(int y) const {
+	for (uint32 i = 0; i < _walkRegion.kPoints; i++) {
+		if (y < _pos.y + _walkRegion.p[i].y)
+			return false;
+	}
+	return true;
+}
+
+namespace {
+
+// Original FUN_00403430. The callers only pass left-to-right edges (x2 > x1),
+// so the orientation test reduces to pointY >= lineY at pointX. This matches
+// the original float slope test and returns true when the point is on or
+// below the edge.
+bool pointBelowOrOnEdge(int px, int py, int x1, int y1, int x2, int y2) {
+	const int dx = x2 - x1;
+	if (dx <= 0)
+		return false;
+	return (py - y1) * dx >= (px - x1) * (y2 - y1);
+}
+
+} // End of anonymous namespace
+
+/** Original FUN_004032c0: point is above some right-going quad edge. */
+bool Element::priorityAboveRightEdges(int x, int y) const {
+	for (uint32 i = 0; i < _walkRegion.kPoints; i++) {
+		uint32 j = (i + 1) % _walkRegion.kPoints;
+		if (_walkRegion.p[j].x <= _walkRegion.p[i].x)
+			continue;
+		const Common::Point a = _pos + _walkRegion.p[i];
+		const Common::Point b = _pos + _walkRegion.p[j];
+		if (!pointBelowOrOnEdge(x, y, a.x, a.y, b.x, b.y))
+			return true;
+	}
+	return false;
+}
+
+/** Original FUN_004034f0: point is on or below some left-going quad edge. */
+bool Element::priorityBelowLeftEdges(int x, int y) const {
+	for (uint32 i = 0; i < _walkRegion.kPoints; i++) {
+		uint32 j = (i + 1) % _walkRegion.kPoints;
+		if (_walkRegion.p[j].x >= _walkRegion.p[i].x)
+			continue;
+		// Reverse the edge so x2 > x1, as the original does.
+		const Common::Point a = _pos + _walkRegion.p[j];
+		const Common::Point b = _pos + _walkRegion.p[i];
+		if (pointBelowOrOnEdge(x, y, a.x, a.y, b.x, b.y))
+			return true;
+	}
+	return false;
+}
+
 Common::Rect Element::getDrawRegion() const {
 	Common::Rect rect(_surface->w, _surface->h);
 	rect.moveTo(_pos);

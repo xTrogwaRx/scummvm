@@ -54,7 +54,8 @@ inline uint16 scaleBrightness(uint16 color, float brightness) {
 
 Window::Window(const Common::Rect &bounds, uint32 order) :
 	_surface(new Graphics::ManagedSurface(bounds.width(), bounds.height(), GraphicsManager::kScreenFormat)),
-	_clip(bounds), _pos(bounds.left, bounds.top), _visible(true), _order(order) {
+	_clip(bounds), _pos(bounds.left, bounds.top), _visible(true), _order(order), _lastDrawRect() {
+	_surface->fillRect(Common::Rect(0, 0, _surface->w, _surface->h), 0);
 }
 
 Window::~Window() {
@@ -65,16 +66,36 @@ void Window::setClip(const Common::Rect &clip) {
 	_clip = clip;
 }
 
-void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale, float brightness) const {
+void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos, bool flipped, float scale, float brightness) {
+	const Common::Rect bounds(0, 0, _surface->w, _surface->h);
+
+	// CHWINDOW (FUN_00413390 -> FUN_00479e10) sets the window clip
+	// rectangle used by the original blitter. The port keeps a full-screen
+	// off-screen surface, so clearing only the current clip leaves sprite
+	// copies drawn earlier outside it; they reappear when a later CHWINDOW
+	// expands the clip. Clear the current clip and the complete rectangle
+	// written by the previous draw instead.
 	Common::Rect clearRect = _clip;
 	clearRect.translate(-_pos.x, -_pos.y);
-	_surface->fillRect(clearRect, 0);
+	clearRect.clip(bounds);
+	if (!clearRect.isEmpty())
+		_surface->fillRect(clearRect, 0);
+	if (!_lastDrawRect.isEmpty()) {
+		Common::Rect previousRect = _lastDrawRect;
+		previousRect.clip(bounds);
+		if (!previousRect.isEmpty())
+			_surface->fillRect(previousRect, 0);
+	}
+	_lastDrawRect = Common::Rect();
 
 	if (surface != nullptr) {
 		Common::Rect srcRect(surface->w, surface->h);
 		Common::Rect destRect(surface->w * scale, surface->h * scale);
 		destRect.moveTo(pos - _pos);
 		_surface->transBlitFrom(*surface, srcRect, destRect, 0, flipped);
+
+		_lastDrawRect = destRect;
+		_lastDrawRect.clip(bounds);
 
 		// The original scales the PBM palette of person/insertion frames
 		// before blitting them; raw background/element surfaces stay
@@ -83,7 +104,7 @@ void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos
 		// shared frame surfaces.
 		if (brightness < 1.0f) {
 			Common::Rect brightRect = destRect;
-			brightRect.clip(Common::Rect(0, 0, _surface->w, _surface->h));
+			brightRect.clip(bounds);
 			if (!brightRect.isEmpty()) {
 				uint16 *pixels = (uint16 *)_surface->getPixels();
 				const int pitch = _surface->pitch / 2;

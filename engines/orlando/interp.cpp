@@ -584,9 +584,11 @@ bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdActiveMacro(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
 	Common::String id = cmd.args[1];
 
-	_vm->getScene()->getMacro(id)->setActive(true);
+	_vm->getScene()->activateMacro(id);
 	return true;
 }
 

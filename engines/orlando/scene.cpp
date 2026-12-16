@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -982,9 +982,38 @@ void Scene::removeWindow(Window *window) {
 
 void Scene::activateMacro(const Common::String &id) {
 	Common::HashMap<Common::String, Macro*>::const_iterator i = _macros.find(id);
-	if (i != _macros.end()) {
-		i->_value->setActive(true);
+	if (i == _macros.end())
+		return;
+	// FUN_0040d850 / FUN_00424750 reset the command index and clear the
+	// waiting state when a macro is activated by name.
+	Macro *macro = i->_value;
+	macro->reset();
+	macro->setWaiting(false);
+	macro->setActive(true);
+}
+
+void Scene::updatePeriodicMacros(uint32 time) {
+	// FUN_0042b660 checks these before running active macros. The original
+	// DAT_00524c6c countdown is decremented once per 15 ms logic tick.
+	if (time > _periodicLastTime) {
+		_periodicAccumulator += time - _periodicLastTime;
+		_periodicLastTime = time;
+		while (_periodicAccumulator >= (uint32)kLogicTickMs) {
+			_periodicAccumulator -= kLogicTickMs;
+			_periodicTimer--;
+		}
+	} else {
+		_periodicLastTime = time;
 	}
+
+	if (_periodicTimer < 0) {
+		activateMacro("CO60");
+		_periodicTimer = 3000;
+	}
+	if (_periodicTimer % 1000 == 0)
+		activateMacro("CO30");
+	if (_periodicTimer % 300 == 0)
+		activateMacro("CO10");
 }
 
 GraphicsManager *Scene::getGraphicsManager() const {
@@ -1557,6 +1586,9 @@ bool Scene::initialize() {
 	preMacro->setActive(true);
 	while (preMacro->isActive())
 		preMacro->execute(_vm->getScriptInterpreter(), time);
+	_periodicTimer = 2999;
+	_periodicLastTime = _vm->getTotalPlayTime();
+	_periodicAccumulator = 0;
 	_macros["INIT"]->setActive(true);
 
 	return true;
@@ -1564,6 +1596,8 @@ bool Scene::initialize() {
 
 bool Scene::run() {
 	uint32 time = _vm->getTotalPlayTime();
+
+	updatePeriodicMacros(time);
 
 	// b660 increments DAT_00524e66/DAT_00524e6c once per main-loop frame,
 	// before its portrait blink branches run.

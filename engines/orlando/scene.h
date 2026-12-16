@@ -181,6 +181,13 @@ protected:
 	bool _shadowOne;
 	Common::String _shadowOneTarget;
 
+	// Periodic scene macro scheduler (original DAT_00524c6c): decremented
+	// once per 15 ms logic tick; CO60/CO30/CO10 macros fire on 3000/1000/300.
+	int _periodicTimer;
+	uint32 _periodicLastTime;
+	uint32 _periodicAccumulator;
+	void updatePeriodicMacros(uint32 time);
+
 	void startEffect(const Common::String &sound, int channel, int volume);
 	void stopEffectChannel(int channel);
 	/** Draws all sprite shadows before the scene objects. */
@@ -230,10 +237,10 @@ protected:
 	Window *addWindow();
 	/** Removes a window whose object is being discarded. */
 	void removeWindow(Window *window);
-	/** Activates a macro if it exists. */
-	void activateMacro(const Common::String &id);
 
 public:
+	/** Activates a macro from the beginning if it exists. */
+	void activateMacro(const Common::String &id);
 	Scene(OrlandoEngine *vm, const Common::String &id);
 	virtual ~Scene();
 

@@ -260,9 +260,7 @@ bool ScriptInterpreter::cmdSetPosition(const MacroCommand &cmd) {
 	int x = getVarOrLiteral(cmd.args[2]);
 	int y = getVarOrLiteral(cmd.args[3]);
 
-	Person *p = _vm->getScene()->getPerson(person);
-	p->setPosition(Vector2(x, y));
-	p->redraw();
+	_vm->getScene()->getPerson(person)->setPosition(Vector2(x, y));
 	return true;
 }
 
@@ -275,6 +273,7 @@ bool ScriptInterpreter::cmdInitFirst(const MacroCommand &cmd) {
 	Person *p = _vm->getScene()->getPerson(person);
 	p->setInsertion(ins);
 	ins->init(false, flip, _time, p);
+	_vm->getScene()->zSort(p);
 	return true;
 }
 
@@ -291,9 +290,7 @@ bool ScriptInterpreter::cmdSetPersonData(const MacroCommand &cmd) {
 	int perspY = toInt(cmd.args[4]);
 	int walkSpeed = toInt(cmd.args[5]);
 
-	Person *p = _vm->getScene()->getPerson(id);
-	p->setData(delay, scale, perspY, walkSpeed);
-	p->redraw();
+	_vm->getScene()->getPerson(id)->setData(delay, scale, perspY, walkSpeed);
 
 	return true;
 }
@@ -466,6 +463,7 @@ bool ScriptInterpreter::cmdRunInsertion(const MacroCommand &cmd) {
 		}
 		p->setInsertion(ins);
 		ins->init(true, flip, _time, p);
+		_vm->getScene()->zSort(p);
 		_macro->setWaiting(wait);
 		return !wait;
 	} else {
@@ -926,9 +924,7 @@ bool ScriptInterpreter::cmdSetPerspY(const MacroCommand &cmd) {
 	Common::String person = cmd.args[1];
 	int y = toInt(cmd.args[2]);
 
-	Person *p = _vm->getScene()->getPerson(person);
-	p->setPerspectiveYMin(y);
-	p->redraw();
+	_vm->getScene()->getPerson(person)->setPerspectiveYMin(y);
 	return true;
 }
 
@@ -948,7 +944,6 @@ bool ScriptInterpreter::cmdMoveP(const MacroCommand &cmd) {
 
 	Person *p = _vm->getScene()->getPerson(person);
 	p->setPosition(p->getPosition() + Vector2(x, y));
-	p->redraw();
 	return true;
 }
 
@@ -1169,7 +1164,10 @@ bool ScriptInterpreter::cmdSetFrame(const MacroCommand &cmd) {
 		int frame = getVarOrLiteral(cmd.args[2]);
 		int mode = getVarOrLiteral(cmd.args[3]);
 		person->setFrame(frame, mode);
+		// SETFRAME sets the original person's forced-update flag; the next
+		// b660 processing pass draws the walk frame and runs the priority check.
 		person->redraw();
+		_vm->getScene()->zSort(person);
 	}
 	return true;
 }

@@ -87,13 +87,6 @@ void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
 	person->getWindow()->setVisible(true);
 }
 
-bool Insertion::drawCurrent(Person *person) const {
-	if (person == nullptr || _frames.empty() || _curFrame >= _frames.size())
-		return false;
-	person->draw(_frames[_curFrame], _flipped);
-	return true;
-}
-
 bool Insertion::getShadowAnchorOffset(Common::Point &offset) const {
 	if (_frames.empty() || _curFrame >= _frames.size())
 		return false;

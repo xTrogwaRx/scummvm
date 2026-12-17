@@ -300,6 +300,22 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 		return;
 	}
 
+	// The original creates a person shadow only when that person is actually
+	// processed by FUN_0042b660 (walking/insertion frame or SETFRAME update).
+	// A PCS person that has not been drawn yet (KOT in SC001, JACKPS/PL2PS
+	// during the long FLX0 in SC022) has no sprite and must not show a shadow.
+	if (id == "JACK") {
+		Person *owner = _vm->getJack();
+		if (owner == nullptr || !owner->isShown() || owner->getWindow() == nullptr ||
+				!owner->getWindow()->isVisible())
+			return;
+	} else {
+		Person *owner = _persons.getValOrDefault(id, nullptr);
+		if (owner != nullptr && (!owner->isShown() || owner->getWindow() == nullptr ||
+				!owner->getWindow()->isVisible()))
+			return;
+	}
+
 	const int updates = consumeShadowUpdates(id, state, advance);
 	float factor = 1.0f;
 	int drawMode = state.mode;
@@ -1830,13 +1846,6 @@ bool Scene::initialize() {
 			state.enabled = true;
 		}
 	}
-
-	// Original b660 draws every person's current frame each scene frame, so
-	// scene persons are visible at their initial position from the start
-	// (important in SC022 where JACKPS/PL2PS wait through the long FLX0
-	// animation). The global JACK is initialized by scene scripts as before.
-	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
-		i->_value->redraw();
 
 	uint32 time = _vm->getTotalPlayTime();
 	Macro *preMacro = _macros["PRE"];

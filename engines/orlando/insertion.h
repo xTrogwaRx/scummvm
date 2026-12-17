@@ -55,8 +55,6 @@ public:
 	bool load(TextParser &parser, Scene *scene);
 	void init(bool play, bool flip, uint32 time, Person *person);
 	void nextFrame(uint32 time, Person *person);
-	/** Redraws the current insertion frame without changing visibility or playback. */
-	bool drawCurrent(Person *person) const;
 	bool getShadowAnchorOffset(Common::Point &offset) const;
 };
 

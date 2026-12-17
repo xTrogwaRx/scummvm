@@ -91,6 +91,7 @@ protected:
 	float _shadowScale;
 	bool _shadowEnabled;
 	bool _checkPriority;
+	bool _shown;
 
 	void calcDrawScale();
 	void setDirection(int dir);
@@ -107,6 +108,8 @@ public:
 	float getDrawScale() const { return _scaleDraw; }
 	float getShadowScale() const { return _shadowScale; }
 	bool hasShadow() const { return _shadowEnabled; }
+	/** True after the person's first frame has been drawn in this scene. */
+	bool isShown() const { return _shown; }
 	bool isCheckPriorityEnabled() const { return _checkPriority; }
 	void setCheckPriority(bool enabled) { _checkPriority = enabled; }
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
@@ -116,6 +119,7 @@ public:
 	void setWindow(Window *window) {
 		delete _window;
 		_window = window;
+		_shown = false;
 	}
 	bool isWalking() const { return _walk != Vector2(0, 0); }
 	uint32 getDelay() const { return _delay; }
@@ -127,7 +131,7 @@ public:
 	bool load(TextParser &parser, Scene *scene);
 	void setData(uint32 delay, float scale, int perspective, int walk);
 	void update(uint32 time, Scene *scene);
-	/** Redraws the current walk/insertion frame at the current position/scale. */
+	/** Redraws the current walk frame (used by SETFRAME's forced update). */
 	void redraw();
 	void draw(const PFrame &frame, bool flipped);
 	void addWalkEffect(int frame, const Common::String &sound, int left, int right);

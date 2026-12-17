@@ -36,7 +36,7 @@
 namespace Orlando {
 
 Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _window(nullptr), _ins(nullptr), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
-	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true) {
+	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true), _shown(false) {
 }
 
 Person::~Person() {
@@ -173,17 +173,19 @@ void Person::update(uint32 time, Scene *scene) {
 		_ins->nextFrame(time, this);
 	}
 
-	// FUN_0042b660 runs the automatic priority check for every person on every
-	// scene frame, not just while walking. This matters when a stationary
-	// officer with priority enabled must re-sort over a moving character whose
-	// own SETCHKPRIOR was disabled (e.g. SC001 JBKA vs POL2).
-	scene->zSort(this);
+	// FUN_0042b660 runs its priority check only for persons that are actually
+	// processed. In this port uninitialised PCS windows still exist at (0,0)
+	// before their first draw; sorting those would undo the scripted POverE /
+	// SetChkPrior setup (SC001 POL2 vs LAMPA.001). Once a person has appeared,
+	// keep sorting it so a stationary officer with priority enabled is also
+	// re-sorted when a moving, priority-disabled character passes behind him
+	// (SC001 JBKA vs POL2).
+	if (_shown)
+		scene->zSort(this);
 }
 
 void Person::redraw() {
 	if (_window == nullptr)
-		return;
-	if (_ins != nullptr && _ins->drawCurrent(this))
 		return;
 	if (_dir < 0 || _dir >= kDirections)
 		return;
@@ -254,6 +256,7 @@ void Person::draw(const PFrame &frame, bool flipped) {
 		? _scene->getPersonBrightness(_pos.x, _pos.y, _scaleDraw, _shadowScale)
 		: 1.0f;
 	_window->drawFrom(frame.surface, (Common::Point)drawPos, flipped, _scaleDraw, brightness);
+	_shown = true;
 	_lastDrawRect = Common::Rect((int)drawPos.x, (int)drawPos.y,
 		(int)drawPos.x + (int)(frame.surface->w * _scaleDraw),
 		(int)drawPos.y + (int)(frame.surface->h * _scaleDraw));

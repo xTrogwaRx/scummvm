@@ -157,7 +157,6 @@ void Person::update(uint32 time, Scene *scene) {
 		// at the wrong position relative to the scene.
 		const bool arrived = ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5;
 		setPosition(_pos + _walk * _scaleDraw);
-		scene->zSort(this);
 		draw(_framesWalk[_dir][_curFrame], _flipped);
 		if (arrived)
 			stay();
@@ -173,6 +172,24 @@ void Person::update(uint32 time, Scene *scene) {
 	if (_ins != nullptr) {
 		_ins->nextFrame(time, this);
 	}
+
+	// FUN_0042b660 runs the automatic priority check for every person on every
+	// scene frame, not just while walking. This matters when a stationary
+	// officer with priority enabled must re-sort over a moving character whose
+	// own SETCHKPRIOR was disabled (e.g. SC001 JBKA vs POL2).
+	scene->zSort(this);
+}
+
+void Person::redraw() {
+	if (_window == nullptr)
+		return;
+	if (_ins != nullptr && _ins->drawCurrent(this))
+		return;
+	if (_dir < 0 || _dir >= kDirections)
+		return;
+	if (_curFrame < 0 || _curFrame >= (int)_framesWalk[_dir].size())
+		return;
+	draw(_framesWalk[_dir][_curFrame], _flipped);
 }
 
 void Person::addWalkEffect(int frame, const Common::String &sound, int left, int right) {

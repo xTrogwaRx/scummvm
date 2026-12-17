@@ -127,6 +127,8 @@ public:
 	bool load(TextParser &parser, Scene *scene);
 	void setData(uint32 delay, float scale, int perspective, int walk);
 	void update(uint32 time, Scene *scene);
+	/** Redraws the current walk/insertion frame at the current position/scale. */
+	void redraw();
 	void draw(const PFrame &frame, bool flipped);
 	void addWalkEffect(int frame, const Common::String &sound, int left, int right);
 	virtual void walkTo(const Common::Point &dest, uint32 time, int dir = kDirectionNone);

@@ -1831,6 +1831,13 @@ bool Scene::initialize() {
 		}
 	}
 
+	// Original b660 draws every person's current frame each scene frame, so
+	// scene persons are visible at their initial position from the start
+	// (important in SC022 where JACKPS/PL2PS wait through the long FLX0
+	// animation). The global JACK is initialized by scene scripts as before.
+	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
+		i->_value->redraw();
+
 	uint32 time = _vm->getTotalPlayTime();
 	Macro *preMacro = _macros["PRE"];
 	preMacro->setActive(true);

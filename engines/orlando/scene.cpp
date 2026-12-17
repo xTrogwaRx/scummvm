@@ -1257,6 +1257,28 @@ bool Scene::isFilmActive() const {
 	return _activeFilm != nullptr && _activeFilm->isPlaying();
 }
 
+bool Scene::hasCursorTarget(const Common::Point &pos) {
+	Mouse *mouse = _vm->getMouse();
+	// Original FUN_00424ea0: scan scene elements for a macro matching the
+	// current cursor prefix (POKAZANIE, PATRZENIE, ...).
+	for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+		Element *element = i->_value;
+		if (!element->contains(pos))
+			continue;
+		if (getMacro(mouse->getCursorMacroName(element->getId())) != nullptr)
+			return true;
+	}
+	// Original FUN_004245d0: then test scene areas.
+	for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
+		Area *area = i->_value;
+		if (!area->contains(pos))
+			continue;
+		if (getMacro(mouse->getCursorMacroName(area->getId())) != nullptr)
+			return true;
+	}
+	return false;
+}
+
 void Scene::syncDialogueCursorMode() {
 	Mouse *mouse = _vm->getMouse();
 	const bool dialogueActive = _activeDialog != nullptr || _talkVisible ||
@@ -1978,7 +2000,17 @@ bool Scene::run() {
 	const bool bulletAllowed = _vm->getJack() != nullptr && !locked && _activeFilm == nullptr &&
 		_faceLeft == nullptr && _faceRight == nullptr;
 	const bool bulletConsumed = _vm->getMouse()->updateBulletMenu(bulletAllowed, _scrollX);
-	_vm->getMouse()->setVisible(_activeDialog != nullptr || !locked);
+
+	// Cursor frame animations and type-change transition (FUN_00425670 /
+	// FUN_00426300). The hover animation is active only when the element or
+	// area under the cursor has a macro for the current cursor type.
+	Mouse *mouse = _vm->getMouse();
+	const bool cursorDialogueActive = !mouse->isModeSwitchEnabled();
+	bool cursorTarget = false;
+	if (mouse->getCursor() <= kCursorTake && !cursorDialogueActive)
+		cursorTarget = hasCursorTarget(mouse->getPosition());
+	mouse->updateCursorAnimation(time, cursorTarget, cursorDialogueActive);
+	mouse->setVisible(_activeDialog != nullptr || !locked);
 
 	// Handle player input
 	if (_vm->getJack()) {

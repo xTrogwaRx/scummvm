@@ -23,10 +23,15 @@
 #ifndef ORLANDO_MOUSE_H
 #define ORLANDO_MOUSE_H
 
+#include "common/array.h"
 #include "common/rect.h"
 
 namespace Common {
 	struct Event;
+}
+
+namespace Graphics {
+	struct Surface;
 }
 
 namespace Orlando {
@@ -68,7 +73,30 @@ class Mouse {
 	CursorMode _cursor;
 	bool _modeSwitchEnabled;
 	bool _escapePressed;
-	Graphics::Surface *_cursorSurfaces[kCursorModes];
+	Common::Array<Graphics::Surface *> _cursorFrames[kCursorModes];
+
+	// Cursor frame animations (original FUN_00425670 state).
+	int _pointerFrame;
+	int _pointerDir;
+	int _examineFrame;
+	int _examineDir;
+	int _actionFrame;
+	int _actionCounter;
+	int _lastMouseX;
+	int _cursorAnimTimer;
+	uint32 _cursorAnimAccumulator;
+	uint32 _cursorAnimLastTime;
+	bool _cursorTarget;
+
+	// Cursor type transition (original FUN_00426300 shrink/grow effect).
+	CursorMode _renderedMode;
+	const Graphics::Surface *_lastRenderedSurface;
+	bool _transitionActive;
+	float _transitionScale;
+	float _transitionStep;
+	const Graphics::Surface *_transitionOldSurface;
+	Graphics::Surface *_transitionSurface;
+	bool _cursorVisualDirty;
 
 	// Bullet action menu (original POCISK.BM / POCISK2.BM elements).
 	bool _bulletMenuActive;
@@ -79,7 +107,12 @@ class Mouse {
 	Graphics::Surface *_bulletBackground[2];
 	Graphics::Surface *_bulletIcons[2][kCursorItem];
 
-	void updateCursor() const;
+	const Graphics::Surface *getCurrentCursorFrame() const;
+	void updateCursorVisual();
+	void updateCursorFrameState(bool dialogueActive);
+	void updateCursorFollowMouse();
+	void advanceCursorTransition();
+	void renderScaledCursor(const Graphics::Surface *source, float scale);
 	void closeBulletMenu();
 
 public:
@@ -117,9 +150,16 @@ public:
 	CursorMode getCursor() const { return _cursor; }
 
 	void setCursor(CursorMode mode) {
-		_cursor = mode;
-		updateCursor();
+		if (_cursor != mode) {
+			_cursor = mode;
+			_cursorVisualDirty = true;
+		}
 	}
+
+	/** Resets cursor frame animation/transition state on scene load. */
+	void resetCursorAnimationState();
+	/** Advances cursor frame animation/transition and updates the OS cursor. */
+	void updateCursorAnimation(uint32 time, bool targetApplicable, bool dialogueActive);
 
 	/** Enables or disables the right-button bullet menu. */
 	void setModeSwitchEnabled(bool enabled) { _modeSwitchEnabled = enabled; }

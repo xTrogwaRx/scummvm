@@ -54,9 +54,12 @@ static bool insideStrict(int left, int top, int right, int bottom, const Common:
 } // End of anonymous namespace
 
 Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer), _modeSwitchEnabled(true),
-		_escapePressed(false), _bulletMenuActive(false), _bulletUseGun(false), _bulletMenuPos(0, 0) {
-	for (int i = 0; i < kCursorModes; i++)
-		_cursorSurfaces[i] = nullptr;
+		_escapePressed(false),
+		_pointerFrame(4), _pointerDir(1), _examineFrame(9), _examineDir(1), _actionFrame(0), _actionCounter(0), _lastMouseX(0),
+		_cursorAnimTimer(2), _cursorAnimAccumulator(0), _cursorAnimLastTime(0), _cursorTarget(false),
+		_renderedMode(kCursorPointer), _lastRenderedSurface(nullptr), _transitionActive(false), _transitionScale(1.0f), _transitionStep(-0.08f),
+		_transitionOldSurface(nullptr), _transitionSurface(nullptr), _cursorVisualDirty(true),
+		_bulletMenuActive(false), _bulletUseGun(false), _bulletMenuPos(0, 0) {
 	for (int i = 0; i < kCursorItem; i++) {
 		_bulletHover[i] = false;
 		_bulletPrevHover[i] = false;
@@ -70,10 +73,16 @@ Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightBut
 
 Mouse::~Mouse() {
 	for (int i = 0; i < kCursorModes; i++) {
-		if (_cursorSurfaces[i] != nullptr) {
-			_cursorSurfaces[i]->free();
-			delete _cursorSurfaces[i];
+		for (Common::Array<Graphics::Surface *>::iterator j = _cursorFrames[i].begin(); j != _cursorFrames[i].end(); ++j) {
+			if (*j != nullptr) {
+				(*j)->free();
+				delete *j;
+			}
 		}
+	}
+	if (_transitionSurface != nullptr) {
+		_transitionSurface->free();
+		delete _transitionSurface;
 	}
 	for (int i = 0; i < 2; i++) {
 		if (_bulletBackground[i] != nullptr) {
@@ -106,22 +115,61 @@ static const char *cursorMacros[] = {
     "",           // kCursorScrollRight
 };
 
-static const char *cursorGraphics[] = {
-    "WSK08.BM",    // kCursorPointer
-    "BLIR00.BM",   // kCursorExamine
-    "FIS09.BM",    // kCursorHit
-    "KOLT01.BM",   // kCursorGun
-    "HAN10.BM",    // kCursorTake
-    "RAMKA.BM",    // kCursorItem
-    "LEFT015.BM",  // kCursorArrowLeft
-    "RIGHT15.BM",  // kCursorArrowRight
-    "STDN0001.BM", // kCursorArrowDown
-    "TOIN0001.BM", // kCursorArrowIn
-    "STUP0001.BM", // kCursorArrowUp
-    "TOUT0015.BM", // kCursorArrowOut
-    "SCLF0001.BM", // kCursorScrollLeft
-    "SCRG0001.BM", // kCursorScrollRight
-};
+// Original cursor frame sets (FUN_0044c450):
+// 0 pointer: WSK00..08 (9)
+// 1 examine: LUPA01..09 (9) then BLIR00..04 (5)
+// 2 hit: FIS00..09 (10)
+// 3 gun: KOLT01..04 (4)
+// 4 take: HAN01..10 (10)
+// 5 item: RAMKA.BM (dynamic item cursor in the original)
+// 6..13 scroll arrows: 15 frames each.
+static int cursorFrameCount(CursorMode mode) {
+	switch (mode) {
+	case kCursorPointer: return 9;
+	case kCursorExamine: return 14;
+	case kCursorHit: return 10;
+	case kCursorGun: return 4;
+	case kCursorTake: return 10;
+	case kCursorItem: return 1;
+	default: return 15;
+	}
+}
+
+static Common::String cursorFrameName(CursorMode mode, int index) {
+	switch (mode) {
+	case kCursorPointer:
+		return Common::String::format("WSK%02d.BM", index);
+	case kCursorExamine:
+		if (index < 9)
+			return Common::String::format("LUPA%02d.BM", index + 1);
+		return Common::String::format("BLIR%02d.BM", index - 9);
+	case kCursorHit:
+		return Common::String::format("FIS%02d.BM", index);
+	case kCursorGun:
+		return Common::String::format("KOLT%02d.BM", index + 1);
+	case kCursorTake:
+		return Common::String::format("HAN%02d.BM", index + 1);
+	case kCursorItem:
+		return "RAMKA.BM";
+	case kCursorArrowLeft:
+		return Common::String::format("LEFT%03d.BM", index + 1);
+	case kCursorArrowRight:
+		return Common::String::format("RIGHT%02d.BM", index + 1);
+	case kCursorArrowDown:
+		return Common::String::format("STDN%04d.BM", index + 1);
+	case kCursorArrowIn:
+		return Common::String::format("TOIN%04d.BM", index + 1);
+	case kCursorArrowUp:
+		return Common::String::format("STUP%04d.BM", index + 1);
+	case kCursorArrowOut:
+		return Common::String::format("TOUT%04d.BM", index + 1);
+	case kCursorScrollLeft:
+		return Common::String::format("SCLF%04d.BM", index + 1);
+	case kCursorScrollRight:
+		return Common::String::format("SCRG%04d.BM", index + 1);
+	}
+	return Common::String();
+}
 
 // POCISK.BM/POCISK2.BM and their highlighted icon overlays. Variant 0 is
 // used when the script variable GUN is 0, variant 1 when GUN is 1.
@@ -135,19 +183,361 @@ static const char *bulletIcons[2][5] = {
     { "STRZA_2.BM", "LUPA_2.BM", "PIESC_2.BM", "SPLUWA_2.BM", "REKA_2.BM" },
 };
 
-void Mouse::updateCursor() const {
-	Graphics::Surface *surface = _cursorSurfaces[_cursor];
-	CursorMan.replaceCursor(surface->getPixels(), surface->w, surface->h, 0, 0, 0, false, &surface->format);
+const Graphics::Surface *Mouse::getCurrentCursorFrame() const {
+	const Common::Array<Graphics::Surface *> &frames = _cursorFrames[_cursor];
+	if (frames.empty())
+		return nullptr;
+
+	int index = 0;
+	switch (_cursor) {
+	case kCursorPointer:
+		index = CLIP(_pointerFrame, 0, 8);
+		break;
+	case kCursorExamine:
+		// LUPA01..09 (normal, driven by pointerFrame) or BLIR00..04
+		// (hover/applicable, driven by examineFrame 9..13).
+		index = _cursorTarget ? _examineFrame : _pointerFrame;
+		break;
+	case kCursorHit:
+		index = CLIP(_actionFrame, 0, 9);
+		break;
+	case kCursorGun:
+		index = CLIP(_actionFrame, 0, 3);
+		break;
+	case kCursorTake:
+		index = CLIP(_actionFrame, 0, 9);
+		break;
+	case kCursorItem:
+		index = 0;
+		break;
+	default:
+		index = CLIP(_actionFrame, 0, 14);
+		break;
+	}
+	index = CLIP(index, 0, (int)frames.size() - 1);
+	return frames[index];
+}
+
+void Mouse::renderScaledCursor(const Graphics::Surface *source, float scale) {
+	if (source == nullptr || source->w <= 0 || source->h <= 0)
+		return;
+	if (source->format.bytesPerPixel != 2) {
+		CursorMan.replaceCursor(source->getPixels(), source->w, source->h, 0, 0, 0, false, &source->format);
+		return;
+	}
+
+	const int canvasW = source->w;
+	const int canvasH = source->h;
+	int scaledW = (int)(canvasW * scale);
+	int scaledH = (int)(canvasH * scale);
+	if (scaledW < 1)
+		scaledW = 1;
+	if (scaledH < 1)
+		scaledH = 1;
+	if (scaledW > canvasW)
+		scaledW = canvasW;
+	if (scaledH > canvasH)
+		scaledH = canvasH;
+
+	Graphics::Surface *scaled = new Graphics::Surface();
+	scaled->create(canvasW, canvasH, source->format);
+	memset(scaled->getPixels(), 0, scaled->pitch * scaled->h);
+
+	const uint16 *src = (const uint16 *)source->getPixels();
+	const int srcPitch = source->pitch / 2;
+	uint16 *dst = (uint16 *)scaled->getPixels();
+	const int dstPitch = scaled->pitch / 2;
+	const int offX = (canvasW - scaledW) / 2;
+	const int offY = (canvasH - scaledH) / 2;
+
+	// FUN_0046e580 averages the non-transparent RGB565 pixels of each source
+	// block when drawing the shrinking/growing cursor during a type change.
+	for (int y = 0; y < scaledH; y++) {
+		const int sy0 = y * canvasH / scaledH;
+		const int sy1 = MAX(sy0 + 1, (y + 1) * canvasH / scaledH);
+		for (int x = 0; x < scaledW; x++) {
+			const int sx0 = x * canvasW / scaledW;
+			const int sx1 = MAX(sx0 + 1, (x + 1) * canvasW / scaledW);
+			uint32 sumR = 0, sumG = 0, sumB = 0;
+			int count = 0;
+			for (int sy = sy0; sy < sy1; sy++) {
+				const uint16 *row = src + sy * srcPitch;
+				for (int sx = sx0; sx < sx1; sx++) {
+					const uint16 color = row[sx];
+					if (color != 0) {
+						sumR += color & 0xF800;
+						sumG += color & 0x07E0;
+						sumB += color & 0x001F;
+						count++;
+					}
+				}
+			}
+			if (count > 0) {
+				const uint16 color = (uint16)(((sumR / count) & 0xF800) |
+						((sumG / count) & 0x07E0) | ((sumB / count) & 0x001F));
+				dst[(offY + y) * dstPitch + offX + x] = color;
+			}
+		}
+	}
+
+	CursorMan.replaceCursor(scaled->getPixels(), scaled->w, scaled->h, 0, 0, 0, false, &scaled->format);
+	Graphics::Surface *old = _transitionSurface;
+	_transitionSurface = scaled;
+	if (old != nullptr) {
+		old->free();
+		delete old;
+	}
+}
+
+void Mouse::updateCursorVisual() {
+	const Graphics::Surface *current = getCurrentCursorFrame();
+	if (current == nullptr)
+		return;
+
+	if (_transitionActive && _transitionScale < 0.999f) {
+		const Graphics::Surface *source = (_transitionStep > 0.0f) ? current : _transitionOldSurface;
+		if (source == nullptr)
+			source = current;
+		renderScaledCursor(source, _transitionScale);
+	} else {
+		CursorMan.replaceCursor(current->getPixels(), current->w, current->h, 0, 0, 0, false, &current->format);
+		if (_transitionSurface != nullptr) {
+			_transitionSurface->free();
+			delete _transitionSurface;
+			_transitionSurface = nullptr;
+		}
+	}
+	_lastRenderedSurface = current;
+	_cursorVisualDirty = false;
+}
+
+void Mouse::advanceCursorTransition() {
+	if (!_transitionActive)
+		return;
+	_transitionScale += _transitionStep;
+	const Graphics::Surface *current = getCurrentCursorFrame();
+	if (_transitionScale <= 0.25f) {
+		_transitionStep = 0.08f;
+		_transitionOldSurface = current;
+	}
+	if (_transitionStep > 0.0f)
+		_transitionOldSurface = current;
+	if (_transitionScale >= 0.999f) {
+		_transitionActive = false;
+		_transitionScale = 1.0f;
+		_transitionStep = -0.08f;
+		_transitionOldSurface = nullptr;
+	}
+}
+
+void Mouse::updateCursorFollowMouse() {
+	const int rawX = getPosition().x;
+	if (_lastMouseX < rawX && _pointerFrame < 8)
+		_pointerFrame++;
+	if (rawX < _lastMouseX && _pointerFrame > 0)
+		_pointerFrame--;
+	if (rawX == _lastMouseX) {
+		if (_pointerFrame > 4)
+			_pointerFrame--;
+		if (_pointerFrame < 4)
+			_pointerFrame++;
+	}
+	_lastMouseX = rawX;
+}
+
+void Mouse::updateCursorFrameState(bool dialogueActive) {
+	if (dialogueActive) {
+		// Original FUN_00425670 final branch (DAT_00856f12 or DAT_008fbb34):
+		// pointer frames follow the horizontal mouse movement.
+		updateCursorFollowMouse();
+		return;
+	}
+
+	switch (_cursor) {
+	case kCursorPointer:
+		if (_cursorTarget && !_bulletMenuActive) {
+			_pointerFrame += _pointerDir;
+			if (_pointerFrame > 7) {
+				_pointerDir = -1;
+				_pointerFrame = 8;
+			}
+			if (_pointerFrame < 1) {
+				_pointerDir = 1;
+				_pointerFrame = 0;
+			}
+		} else {
+			updateCursorFollowMouse();
+		}
+		break;
+	case kCursorExamine:
+		if (_cursorTarget) {
+			_actionCounter++;
+			if ((_actionCounter & 1) != 0)
+				_examineFrame += _examineDir;
+			if (_examineFrame > 13) {
+				_examineDir = -1;
+				_examineFrame = 13;
+			}
+			if (_examineFrame < 9) {
+				_examineDir = 1;
+				_examineFrame = 9;
+			}
+		} else {
+			updateCursorFollowMouse();
+		}
+		break;
+	case kCursorHit:
+		if (_cursorTarget || _actionFrame != 4) {
+			_actionCounter++;
+			if ((_actionCounter & 3) != 0)
+				_actionFrame += _pointerDir;
+			if (_actionFrame > 8) {
+				_pointerDir = -1;
+				_actionFrame = 9;
+			}
+			if (_actionFrame < 1) {
+				_pointerDir = 1;
+				_actionFrame = 0;
+			}
+		} else {
+			_pointerDir = 1;
+		}
+		break;
+	case kCursorGun:
+		if (_cursorTarget || _actionFrame != 0) {
+			_actionCounter++;
+			if (_actionCounter % 10 != 0)
+				_actionFrame += _pointerDir;
+			if (_actionFrame > 2) {
+				_pointerDir = -1;
+				_actionFrame = 3;
+			}
+			if (_actionFrame < 1) {
+				_pointerDir = 1;
+				_actionFrame = 0;
+			}
+		} else {
+			_pointerDir = 1;
+		}
+		break;
+	case kCursorTake:
+		if (_cursorTarget || _actionFrame != 0) {
+			_actionCounter++;
+			if ((_actionCounter & 3) != 0)
+				_actionFrame += _pointerDir;
+			if (_actionFrame > 8) {
+				_pointerDir = -1;
+				_actionFrame = 9;
+			}
+			if (_actionFrame < 1) {
+				_pointerDir = 1;
+				_actionFrame = 0;
+			}
+		} else {
+			_pointerDir = 1;
+		}
+		break;
+	case kCursorItem:
+		break;
+	default:
+		// Scroll-arrow cursors 10/0xb/0xd/0xe/0xf/0x11/0x14/0x15.
+		_actionFrame += _pointerDir;
+		if (_actionFrame > 13) {
+			_pointerDir = -1;
+			_actionFrame = 14;
+		}
+		if (_actionFrame < 1) {
+			_pointerDir = 1;
+			_actionFrame = 0;
+		}
+		break;
+	}
+}
+
+void Mouse::resetCursorAnimationState() {
+	if (_transitionSurface != nullptr) {
+		_transitionSurface->free();
+		delete _transitionSurface;
+		_transitionSurface = nullptr;
+	}
+	_pointerFrame = 4;
+	_pointerDir = 1;
+	_examineFrame = 9;
+	_examineDir = 1;
+	_actionFrame = 0;
+	_actionCounter = 0;
+	_lastMouseX = getPosition().x;
+	_cursorAnimTimer = 2;
+	_cursorAnimAccumulator = 0;
+	_cursorAnimLastTime = 0;
+	_cursorTarget = false;
+	_renderedMode = _cursor;
+	_lastRenderedSurface = nullptr;
+	_transitionActive = false;
+	_transitionScale = 1.0f;
+	_transitionStep = -0.08f;
+	_transitionOldSurface = nullptr;
+	_cursorVisualDirty = true;
+}
+
+void Mouse::updateCursorAnimation(uint32 time, bool targetApplicable, bool dialogueActive) {
+	bool visualDirty = _cursorVisualDirty;
+
+	if (_cursor != _renderedMode) {
+		_transitionActive = true;
+		_transitionScale = 1.0f;
+		_transitionStep = -0.08f;
+		_transitionOldSurface = _lastRenderedSurface;
+		if (_transitionOldSurface == nullptr)
+			_transitionOldSurface = getCurrentCursorFrame();
+		_renderedMode = _cursor;
+		visualDirty = true;
+	}
+
+	const bool target = targetApplicable && !dialogueActive && !_transitionActive;
+	if (target != _cursorTarget) {
+		_cursorTarget = target;
+		visualDirty = true;
+	}
+
+	uint32 delta = 0;
+	if (_cursorAnimLastTime == 0) {
+		_cursorAnimLastTime = time;
+	} else {
+		delta = time - _cursorAnimLastTime;
+		_cursorAnimLastTime = time;
+	}
+	_cursorAnimAccumulator += delta;
+	while (_cursorAnimAccumulator >= 15) {
+		_cursorAnimAccumulator -= 15;
+		_cursorAnimTimer--;
+	}
+	if (_cursorAnimTimer < 1) {
+		_cursorAnimTimer = 2;
+		updateCursorFrameState(dialogueActive);
+		visualDirty = true;
+	}
+
+	if (_transitionActive) {
+		advanceCursorTransition();
+		visualDirty = true;
+	}
+
+	if (visualDirty)
+		updateCursorVisual();
 }
 
 bool Mouse::initialize() {
 	ResourceManager *resources = _vm->getResourceManager();
 
-	for (int i = 0; i < kCursorModes; i++) {
-		if (Common::File *file = resources->loadResourceFile(cursorGraphics[i])) {
-			_cursorSurfaces[i] = _vm->getGraphicsManager()->loadRawBitmap(file);
-		} else {
-			return false;
+	for (int mode = 0; mode < kCursorModes; mode++) {
+		const int count = cursorFrameCount((CursorMode)mode);
+		for (int i = 0; i < count; i++) {
+			const Common::String name = cursorFrameName((CursorMode)mode, i);
+			Common::File *file = resources->loadResourceFile(name.c_str());
+			if (file == nullptr)
+				return false;
+			_cursorFrames[mode].push_back(_vm->getGraphicsManager()->loadRawBitmap(file));
 		}
 	}
 
@@ -167,7 +557,8 @@ bool Mouse::initialize() {
 		}
 	}
 
-	updateCursor();
+	resetCursorAnimationState();
+	updateCursorVisual();
 	setVisible(true);
 
 	return true;

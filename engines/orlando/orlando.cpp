@@ -118,6 +118,7 @@ Common::Error OrlandoEngine::run() {
 			// The original resets the bullet menu on scene transitions and
 			// selects POCISK/POCISK2 according to the GUN script variable.
 			_mouse->resetBulletMenu(getVariable("GUN") != 0);
+			_mouse->resetCursorAnimationState();
 			if (!_scene->initialize())
 				return Common::kNoGameDataFoundError;
 		}

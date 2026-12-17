@@ -992,6 +992,38 @@ void Scene::activateMacro(const Common::String &id) {
 	macro->setActive(true);
 }
 
+void Scene::addAnimationMacroTrigger(const Common::String &macroId, const Common::String &animationId, int record, int frame) {
+	// Original ACTIVEMACROANIMA (FUN_0041a2c0 case 0x72) stores one entry in
+	// DAT_006e00a0[animation * 300 + frame] with its record in DAT_007a33c8
+	// and the macro name in DAT_00556b70. A later registration for the same
+	// animation/frame overwrites the earlier one.
+	for (Common::Array<AnimationMacroTrigger>::iterator i = _animationMacroTriggers.begin();
+			i != _animationMacroTriggers.end(); ++i) {
+		if (i->animationId == animationId && i->frame == frame) {
+			i->macroId = macroId;
+			i->record = record;
+			return;
+		}
+	}
+	AnimationMacroTrigger trigger;
+	trigger.macroId = macroId;
+	trigger.animationId = animationId;
+	trigger.record = record;
+	trigger.frame = frame;
+	_animationMacroTriggers.push_back(trigger);
+}
+
+void Scene::checkAnimationMacroTriggers(const Common::String &animationId, int record, int frame) {
+	// b660 checks the trigger table while updating each active animation:
+	// the stored record must match DAT_00728a00[animation], and the current
+	// frame counter (DAT_00876ce4 for FLX) indexes the table.
+	for (Common::Array<AnimationMacroTrigger>::const_iterator i = _animationMacroTriggers.begin();
+			i != _animationMacroTriggers.end(); ++i) {
+		if (i->animationId == animationId && i->record == record && i->frame == frame)
+			activateMacro(i->macroId);
+	}
+}
+
 void Scene::updatePeriodicMacros(uint32 time) {
 	// FUN_0042b660 checks these before running active macros. The original
 	// DAT_00524c6c countdown is decremented once per 15 ms logic tick.

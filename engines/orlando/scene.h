@@ -82,6 +82,17 @@ protected:
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
 
+	/** Pending ACTIVEMACROANIMA registrations (original DAT_006e00a0). */
+	struct AnimationMacroTrigger {
+		Common::String macroId;
+		Common::String animationId;
+		int record;
+		int frame;
+
+		AnimationMacroTrigger() : record(0), frame(0) {}
+	};
+	Common::Array<AnimationMacroTrigger> _animationMacroTriggers;
+
 	Film *_activeFilm;
 	Face *_faceLeft;
 	Face *_faceRight;
@@ -247,6 +258,10 @@ protected:
 public:
 	/** Activates a macro from the beginning if it exists. */
 	void activateMacro(const Common::String &id);
+	/** Registers an ACTIVEMACROANIMA trigger for an animation record/frame. */
+	void addAnimationMacroTrigger(const Common::String &macroId, const Common::String &animationId, int record, int frame);
+	/** Activates macros registered for the current animation record/frame. */
+	void checkAnimationMacroTriggers(const Common::String &animationId, int record, int frame);
 	Scene(OrlandoEngine *vm, const Common::String &id);
 	virtual ~Scene();
 

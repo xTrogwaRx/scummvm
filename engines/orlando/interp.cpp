@@ -152,7 +152,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdDoNothing,
 	&ScriptInterpreter::cmdUnknown, // Slap: unused
 	&ScriptInterpreter::cmdUnknown, // Shoot: unused
-	&ScriptInterpreter::cmdActiveMacro, // TODO: ActiveMacroAnima
+	&ScriptInterpreter::cmdActiveMacroAnima,
 	&ScriptInterpreter::cmdUnknown, // Pause: unused
 	&ScriptInterpreter::cmdUnknown, // ExitGame: unused
 	&ScriptInterpreter::cmdUnknown, // RotateTo
@@ -589,6 +589,17 @@ bool ScriptInterpreter::cmdActiveMacro(const MacroCommand &cmd) {
 	Common::String id = cmd.args[1];
 
 	_vm->getScene()->activateMacro(id);
+	return true;
+}
+
+bool ScriptInterpreter::cmdActiveMacroAnima(const MacroCommand &cmd) {
+	if (cmd.args.size() < 5)
+		return true;
+
+	// Original parser stores the first numeric argument (record/FLX entry)
+	// in cmd[0x2b] and the second numeric argument (frame) in cmd[0x29].
+	_vm->getScene()->addAnimationMacroTrigger(cmd.args[1], cmd.args[2],
+			toInt(cmd.args[3]), toInt(cmd.args[4]));
 	return true;
 }
 

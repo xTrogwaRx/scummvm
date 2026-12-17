@@ -169,6 +169,11 @@ class ScriptInterpreter {
 	 */
 	bool cmdActiveMacro(const MacroCommand &cmd);
 	/**
+	 * ACTIVEMACROANIMA <macro> <animation> <record> <frame>
+	 * Activates <macro> when <animation> reaches <frame> on <record>.
+	 */
+	bool cmdActiveMacroAnima(const MacroCommand &cmd);
+	/**
 	 * IFANSWER <dialog> <option>
 	 * Executes block if <dialog> was answered with <option>.
 	 */

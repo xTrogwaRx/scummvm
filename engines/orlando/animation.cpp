@@ -297,6 +297,8 @@ void Animation::nextFrame(uint32 time, const Element *element) {
 			frameKey = _recordPos;
 		}
 		triggerEffects(frameKey);
+		if (_scene != nullptr)
+			_scene->checkAnimationMacroTriggers(_id, _curRecord, frameKey);
 
 		if (_mode == kPlayFlxOnce || _mode == kPlayFlxLoop) {
 			if (_activeFlx == nullptr || !_activeFlx->nextFrame(_mode == kPlayFlxLoop)) {

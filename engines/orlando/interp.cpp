@@ -171,7 +171,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // ClearMenuBar
 	&ScriptInterpreter::cmdUnknown, // UnLockCanal: unused
 	&ScriptInterpreter::cmdUnknown, // PointInSecArea
-	&ScriptInterpreter::cmdUnknown, // TalkRandomIndex
+	&ScriptInterpreter::cmdTalkRandomIndex, // TalkRandomIndex
 	&ScriptInterpreter::cmdUnknown, // MouseToTool
 	&ScriptInterpreter::cmdUnknown, // RelativeMulP
 	&ScriptInterpreter::cmdMinShadow,
@@ -552,7 +552,15 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdTalkRandom(const MacroCommand &cmd) {
-	if (cmd.args.size() < 3)
+	return executeTalkRandom(cmd, false);
+}
+
+bool ScriptInterpreter::cmdTalkRandomIndex(const MacroCommand &cmd) {
+	return executeTalkRandom(cmd, true);
+}
+
+bool ScriptInterpreter::executeTalkRandom(const MacroCommand &cmd, bool useIndex) {
+	if (cmd.args.size() < (useIndex ? 4 : 3))
 		return true;
 
 	const Common::String person = cmd.args[1];
@@ -573,26 +581,38 @@ bool ScriptInterpreter::cmdTalkRandom(const MacroCommand &cmd) {
 			return true;
 		}
 
-		// Original FUN_0041a2c0 case 0x20:
-		//   local_8 = 0x7fff / count;
-		//   local_6 = FUN_00487180() / local_8;
-		//   (&DAT_008a79e8)[RAND] = local_6;
 		int index = 0;
-		if (count > 1) {
-			const uint32 divisor = 0x7fffU / (uint32)count;
-			const uint32 value = _vm->getRandom15();
-			if (divisor != 0)
-				index = (int)(value / divisor);
-			if (index >= count)
-				index = count - 1;
+		if (useIndex) {
+			// Original FUN_0041a2c0 case 0x87 reads the explicit index
+			// from cmd[0x2c] (second numeric argument).
+			index = toInt(cmd.args[3]);
+			if (index < 0 || index >= count) {
+				warning("ScriptInterpreter: TALKRANDOMINDEX dialog %d index %d out of range (count %d)",
+					base, index, count);
+				_macro->setWaiting(false);
+				return true;
+			}
+		} else {
+			// Original FUN_0041a2c0 case 0x20:
+			//   local_8 = 0x7fff / count;
+			//   local_6 = FUN_00487180() / local_8;
+			if (count > 1) {
+				const uint32 divisor = 0x7fffU / (uint32)count;
+				const uint32 value = _vm->getRandom15();
+				if (divisor != 0)
+					index = (int)(value / divisor);
+				if (index >= count)
+					index = count - 1;
+			}
 		}
+		// Both cases store the chosen entry index in the RAND variable.
 		_vm->getVariable("RAND") = index;
 
 		_vm->getScene()->cancelTalk();
 		dialog->talkOption(_vm, index);
 		const DialogOption &option = dialog->getOption(index);
 		const int width = option.width > 0 ? option.width : 300;
-		// TALKRANDOM uses DAT_00502b74 (0.013) as cursor factor.
+		// TALKRANDOM / TALKRANDOMINDEX use DAT_00502b74 (0.013).
 		_vm->getScene()->showTalkPhrase(option.text, width, person,
 			dialog->getSpeechDuration(), 0.013f);
 		_vm->getScene()->setTalkDialog(dialog);

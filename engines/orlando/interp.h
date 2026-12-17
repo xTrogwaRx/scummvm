@@ -49,6 +49,8 @@ class ScriptInterpreter {
 	int getVarOrLiteral(const Common::String &arg) const;
 	/** Commands with a - at the end wait for the action to complete, + ignores it */
 	bool waitUntilComplete(const MacroCommand &cmd) const;
+	/** Shared implementation of TALKRANDOM / TALKRANDOMINDEX. */
+	bool executeTalkRandom(const MacroCommand &cmd, bool useIndex);
 
 	bool cmdUnknown(const MacroCommand &cmd);
 	/**
@@ -165,6 +167,12 @@ class ScriptInterpreter {
 	 * and displays it with TALK timing/mouth cursor (factor DAT_00502b74).
 	 */
 	bool cmdTalkRandom(const MacroCommand &cmd);
+	/**
+	 * TALKRANDOMINDEX <person> <dialog-base> <index> <unused/voice> <+|->:
+	 * Same as TALKRANDOM but selects the explicit 0-based entry index
+	 * (original FUN_0041a2c0 case 0x87) and still stores it in `RAND`.
+	 */
+	bool cmdTalkRandomIndex(const MacroCommand &cmd);
 	/**
 	 * DIALOG <person> <dialog>
 	 * Shows a list of <dialog> options to choose from and <person> speaks the answer.

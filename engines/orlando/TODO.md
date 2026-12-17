@@ -27,6 +27,7 @@ HEAD на момент обновления: `47cc903fa79`
 - `SETFRAME` — case `0x27` / switch `0x26`: mode `0/2/4`, зеркальный кадр `(frame+6)%12`, текущий/предыдущий знак направления, `JACK`-специфика; `WalkTo` не сбрасывает кадр.
 - `POINTROTATE` — парсер `0x6d`, case `0x6c`: аргумент пишется байтом в `DAT_0089cbdf`/`DAT_00524b30`, при старте сцены сбрасывается в `0`. В `FUN_00411450` флаг выбирает ветку поворота Джека: при уже идущем персонаже и `POINTROTATE 0` играются кадры ходьбы-поворота `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB` (`bVar1=true`, группы `0..10`, со смещением позиции по `FUN_0042b660` `0x4311db`), а при `POINTROTATE 1`, в покое или для `JACKISWOJ` — кадры разворота на месте `ROTP`/`ROTW` (группы `13..20`); последовательности групп и знаки перенесены из `FUN_00411450`, тело рисуется с SFB-смещениями (`ROTP.SFB`, `OBPL_*.SFB`, `PROPRO.SFB`, `OBPLBF/OBPLFB.SFB`). Тени поворота `SHROT` пока не специализированы (общая тень персонажа).
 - `TALKRANDOM` — парсер `0x21`, case `0x20`: выбирает случайную строку из DCN-группы `R <id>` (в оригинале `FUN_0040d9e0` находит группу, `524c70` — число строк, `FUN_00487180` — MSVC LCG `state*0x343fd+0x269ec3`, `(state>>16)&0x7fff`, индекс `rand / (0x7fff / count)`); выбранный индекс записывается в переменную `RAND` (`8fbb04` — индекс `RAND` в `8a79e8`), текст/ширина/озвучка берутся из выбранной строки, курсор идёт с множителем `DAT_00502b74` (`0.013`), ожидание `+/-` как у `TALK`. В порте строки `R`-группы представлены опциями `Dialog` с тем же id; индекс дополнительно ограничивается `count-1` на редком граничном значении `0x7fff`.
+- `TALKRANDOMINDEX` — парсер `0x88`, case `0x87`: тот же путь `R`-группы, что у `TALKRANDOM`, но индекс берётся явно из `cmd[0x2c]` (второй числовой аргумент), записывается в `RAND`, после чего текст/ширина/озвучка и курсор (`DAT_00502b74`, `0.013`) воспроизводятся так же, как у `TALKRANDOM`. В порте добавлена проверка `0 <= index < count`.
 - `HIDEFACEAT` — парсер `0x5f`, case `0x5e`, отложенный флаг `DAT_00750a90`/`DAT_007cd058`; скрытие через `FUN_00413dc0` → `FUN_00413d40` только после завершения курсора (`DAT_008a69b9 == 0`).
 - `ACTIVEMACROANIMA` — парсер `0x73`, case `0x72`; таблица `DAT_006e00a0`/`DAT_007a33c8`, проверка записи и счётчика кадров в `FUN_0042b660`, сброс при старте сцены.
 - `ACTIVEMACROAT` — парсер `0x45`, case `0x44`; один отложенный макрос, счётчик `DAT_006da264`, активация при равенстве `DAT_008fba00`.
@@ -79,10 +80,10 @@ HEAD на момент обновления: `47cc903fa79`
 - `SAVEABLE` — `cmdUnknown`; save/load отсутствует полностью.
 - `EXTRA` — `cmdUnknown`, заблокирован отсутствием journal/map/inventory/help UI; в `interp.cpp` оставлен отдельный `TODO: Extra`.
 
-**Неизвестные команды (`cmdUnknown`) — 68 штук по таблице интерпретатора:**
+**Неизвестные команды (`cmdUnknown`) — 67 штук по таблице интерпретатора:**
 
 - 18 помечены как неиспользуемые: `ANYKEY`, `CURSORAS`, `EXITGAME`, `EXITTODOS`, `GAMEOVER`, `HIDETALK`, `INCLUDE`, `MESSAGE`, `MIXING`, `MOVEAR`, `PAUSE`, `RUNFILM`, `SHOOT`, `SHOWFRAME`, `SHOWFRAMEDIR`, `SLAP`, `STOPANIMAFRAME`, `UNLOCKCANAL`.
-- 50 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `IGNOREAREA`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `LOOKTO`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `PINAREA`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `ROTATETO`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETAREA`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SETSPECAREA`, `SHOOTF`, `SLAPF`, `TAKE`, `TALKRANDOMINDEX`, `UNBLOCKMACRO`, `UNLOCKWALK`.
+- 49 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `IGNOREAREA`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `LOOKTO`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `PINAREA`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `ROTATETO`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETAREA`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SETSPECAREA`, `SHOOTF`, `SLAPF`, `TAKE`, `UNBLOCKMACRO`, `UNLOCKWALK`.
 
 **Отсутствующие подсистемы:**
 
@@ -90,7 +91,7 @@ HEAD на момент обновления: `47cc903fa79`
 - **Инвентарь/предметы/UI** — `EXTRA`, `TAKE`, `PICKUP`, `GIVE`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `HAVEGUN`, `HAVETOOL`, `ITEMPRESENT`, `MOUSETOTOOL` и связанные экраны.
 - **Pathfinding и walk-зоны** — `WALKTO`/`WALKTODIR`, `SETAREA`, `SETSPECAREA`, `IGNOREAREA`, `PINAREA`, `LOCKWALK`/`UNLOCKWALK`, `CHKDISTANCE`, `POINTINWALKAREA`/`POINTINSECAREA`.
 - **Камера/скролл/перспектива** — `SCROLL*`, `SETSCROLL*`, `SETPOSSCROLL`, `SETSHIFTX`.
-- **Глобальные фильмы, повороты и боевые/диалоговые ветки** — `RUNGLOBALFILMP`, `ROTATETO`, `LOOKTO`, `SLAPF`/`SHOOTF`, `TALKRANDOMINDEX`, `JACKTEMPO`, `RELATIVEMULP`.
+- **Глобальные фильмы, повороты и боевые/диалоговые ветки** — `RUNGLOBALFILMP`, `ROTATETO`, `LOOKTO`, `SLAPF`/`SHOOTF`, `JACKTEMPO`, `RELATIVEMULP`.
 - **Прочее** — `SETDARKNESSANIMA`, `AUTOINCRANGE`, `RANDOM`, `MUSICVOLUME`, `IFMOUSEXM`/`IFMOUSEXW`, `CLEARMENUBAR`, `REFRESHSCREEN`, `BLOCKMACRO`/`UNBLOCKMACRO`, `BRIGHTNESSE`.
 - **Отрисовка** — dirty-rect отрисовка отложена; покадровая точность и интерполяция сознательно не добавляются.
 
@@ -101,7 +102,7 @@ HEAD на момент обновления: `47cc903fa79`
 ## Ближайшие задачи
 
 - [ ] `[!]` **WALKTO** — портировать поиск пути и walk-зоны. Сейчас персонаж идёт по прямой.
-- [ ] `[!]` **Неизвестные команды из реальных скриптов** — в первую очередь `RUNGLOBALFILMP`, `TAKE`/`PICKUP`/`GIVE`/`NOHAVE`/`HAVETOOL`/`NOHAVETOOL`, `ROTATETO`/`LOOKTO`, `SLAPF`/`SHOOTF`, `TALKRANDOMINDEX`, `MACRODESTRUCTOR`, `JACKTEMPO`/`RELATIVEMULP` (см. аудит выше).
+- [ ] `[!]` **Неизвестные команды из реальных скриптов** — в первую очередь `RUNGLOBALFILMP`, `TAKE`/`PICKUP`/`GIVE`/`NOHAVE`/`HAVETOOL`/`NOHAVETOOL`, `ROTATETO`/`LOOKTO`, `SLAPF`/`SHOOTF`, `MACRODESTRUCTOR`, `JACKTEMPO`/`RELATIVEMULP` (см. аудит выше).
 - [ ] **SAVEABLE** — оригинальный case `0xa0`.
 - [ ] **Save/load** — не реализован. В оригинале заголовок сейва содержит `normal ver`/`light ver`, а загрузка (`FUN_00409090`) принимает только сейв, совпадающий с текущим `EasyVer`; `LIGHTVER` восстанавливается из сейва, а не из настроек.
 - [ ] `[blocked]` **EXTRA** — журнал, карта, инвентарь, помощь; нужна отдельная UI-подсистема.
@@ -208,6 +209,7 @@ HEAD на момент обновления: `47cc903fa79`
 | `STAY` | `[~]` | Неполное сопоставление суффиксов. |
 | `POINTROTATE` | `[x]` | Парсер `0x6d`, case `0x6c`: байтовый флаг `DAT_0089cbdf`/`DAT_00524b30`, сброс в `0` при старте сцены. Для Джека реализованы обе ветки `FUN_00411450`: `ROTP`/`ROTW` (разворот на месте; при `POINTROTATE 1`, в покое и для `JACKISWOJ`) и `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB` (ходьба-поворот при уже идущем персонаже и `POINTROTATE 0`, с переносом позиции по `FUN_0042b660` `0x4311db`); последовательности групп/знаков перенесены из `FUN_00411450`, SFB-смещения из `ROTP.SFB`/`OBPL_*.SFB`/`PROPRO.SFB`/`OBPLBF.SFB`/`OBPLFB.SFB`. Тень поворота `SHROT` пока не специализирована. Требуется проверка в игре (`SC026` и др.). |
 | `TALKRANDOM` | `[x]` | Парсер `0x21`, case `0x20`: случайная строка из DCN-группы `R <id>` (`FUN_0040d9e0` → группа, `524c70` — число строк, `FUN_00487180` MSVC LCG, индекс `rand / (0x7fff / count)`), запись индекса в переменную `RAND`, озвучка/текст/ширина выбранной строки, курсор с множителем `DAT_00502b74` (`0.013`), ожидание `+/-` как у `TALK`. В порте — выбор опции `Dialog` по id `R`-группы; индекс ограничивается `count-1` на граничном `0x7fff`. Требуется проверка в игре. |
+| `TALKRANDOMINDEX` | `[x]` | Парсер `0x88`, case `0x87`: явный индекс `cmd[0x2c]` (второй числовой аргумент) из той же `R`-группы, запись в `RAND`, тот же текст/ширина/озвучка и курсор `0.013`, ожидание `+/-` как у `TALKRANDOM`. В порте добавлена проверка индекса в пределах `count`. Требуется проверка в игре. |
 | `EFFECTVOLUME` | `[x]` | Громкость по последнему аргументу; `0` останавливает эффект. |
 | `SETCHKPRIOR` | `[~]` | `SETCHKPRIOR <person> <0/1>` (оригинальный case `0x34`, в switch `0x33`): флаг автоматической проверки z-порядка хранится у персонажа (`DAT_007d40dc`, для `JACK` — `DAT_00857f13`), при старте сцены сбрасывается в `1`; при `0` автоматический `zSort` пропускается, ручные `PUNDERE`/`POVERE`/`PUNDERP` работают как раньше. Сам `zSort` переписан по `FUN_0042b660`: перемещается **текущее окно** (персонажа) относительно других, персонажи сравниваются по Y, а элементы — по геометрии их 4-точечного quad из CCG (`FUN_004031c0`/`403240` для JACK и `FUN_004032c0`/`4034f0` + `FUN_00403430` для остальных); проверка запускается при обработке кадра ходьбы/вставки или `SETFRAME` и сравнивает только объекты, чьи нарисованные прямоугольники пересекаются с текущим кадром (список пересечений в оригинале собирает `FUN_004751c0` из `FUN_00477bf0`); поэтому `POL2` остаётся поверх `JBKA` в `SC001`, а далёкий `PET.001` не ставит его ниже. Это также исправляет самопроизвольное всплытие `LAMPA.001` над полицейскими при полёте птиц `PTAK/PTAK2`. Требуется проверка в игре. |
 | `SAVEABLE` | `[ ]` | Оригинальный case `0xa0`. |
@@ -260,6 +262,7 @@ HEAD на момент обновления: `47cc903fa79`
 - [x] `SETFRAME` по Ghidra (case `0x27`/switch `0x26`).
 - [x] `POINTROTATE` по Ghidra (case `0x6c`, флаг `DAT_0089cbdf`; повороты `ROTP`/`ROTW` и `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB`).
 - [x] `TALKRANDOM` по Ghidra (case `0x20`: случайная строка `R`-группы, RNG `FUN_00487180`, запись индекса в `RAND`, фактор курсора `0.013`).
+- [x] `TALKRANDOMINDEX` по Ghidra (case `0x87`: явный индекс `cmd[0x2c]` в `R`-группе, запись в `RAND`, тот же TALK-путь).
 - [x] `HIDEFACEAT` с отложенным скрытием после курсора `TALK`/`DIALOG`.
 - [x] `ACTIVEMACROANIMA` (триггеры по кадру/записи анимации).
 - [x] `ACTIVEMACROAT` (отложенная активация макроса по счётчику главного цикла).

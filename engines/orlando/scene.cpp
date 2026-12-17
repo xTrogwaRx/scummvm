@@ -130,7 +130,7 @@ Common::Array<byte> buildTalkMouthPattern(const Common::String &text, bool hasVo
 
 } // End of anonymous namespace
 
-Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
+Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f), _pointRotate(0),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
@@ -1926,6 +1926,10 @@ bool Scene::initialize() {
 			state.enabled = true;
 		}
 	}
+
+	// FUN_0042b660 resets DAT_0089cbdf/DAT_00524b30 to 0 at scene start;
+	// scripts opt in with POINTROTATE 1 (e.g. SC026).
+	_pointRotate = 0;
 
 	uint32 time = _vm->getTotalPlayTime();
 	Macro *preMacro = _macros["PRE"];

@@ -241,13 +241,20 @@ Common::Rect Person::getDrawRect() {
 }
 
 void Person::draw(const PFrame &frame, bool flipped) {
+	drawAt(frame, flipped, Vector2());
+}
+
+void Person::drawAt(const PFrame &frame, bool flipped, const Vector2 &screenOffset) {
+	if (frame.surface == nullptr || _window == nullptr)
+		return;
+
 	calcDrawScale();
 	_shadowSequence++;
 
 	Vector2 offset(frame.offsetX, frame.offsetY);
 	if (flipped)
 		offset.x = frame.offsetXFlip;
-	Vector2 drawPos = _pos - offset * _scaleDraw;
+	Vector2 drawPos = _pos + screenOffset - offset * _scaleDraw;
 	const float brightness = (_scene != nullptr)
 		? _scene->getPersonBrightness(_pos.x, _pos.y, _scaleDraw, _shadowScale)
 		: 1.0f;

@@ -416,6 +416,13 @@ class ScriptInterpreter {
 	 */
 	bool cmdSetDirWalk(const MacroCommand &cmd);
 	/**
+	 * POINTROTATE <0|1>
+	 * Original FUN_0041a2c0 case 0x6c: stores the byte argument in
+	 * DAT_0089cbdf/DAT_00524b30. While already moving, 0 selects OBPL/PROPRO
+	 * walking-turn frames and non-zero selects ROTP rotation-in-place frames.
+	 */
+	bool cmdPointRotate(const MacroCommand &cmd);
+	/**
 	 * SETFRAME <person> <frame> <mode>
 	 * Selects the current walk frame. Mode 0 stores it directly; modes 2/4
 	 * mirror it with (frame + 6) % 12 depending on the current/previous

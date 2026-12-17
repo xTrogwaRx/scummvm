@@ -147,7 +147,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // SetDarknessAnima
 	&ScriptInterpreter::cmdSetDirWalk,
 	&ScriptInterpreter::cmdUnknown, // Message: unused
-	&ScriptInterpreter::cmdUnknown, // PointRotate
+	&ScriptInterpreter::cmdPointRotate, // PointRotate
 	&ScriptInterpreter::cmdUnknown, // RunGlobalFilmP
 	&ScriptInterpreter::cmdDoNothing,
 	&ScriptInterpreter::cmdUnknown, // Slap: unused
@@ -1152,6 +1152,16 @@ bool ScriptInterpreter::cmdSetDirWalk(const MacroCommand &cmd) {
 	bool invert = toInt(cmd.args[2]);
 
 	_vm->getScene()->getPerson(person)->setDirWalk(invert);
+	return true;
+}
+
+bool ScriptInterpreter::cmdPointRotate(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+
+	const int value = getVarOrLiteral(cmd.args[1]);
+	if (_vm->getScene() != nullptr)
+		_vm->getScene()->setPointRotate(value);
 	return true;
 }
 

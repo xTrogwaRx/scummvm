@@ -23,27 +23,90 @@
 #include "common/scummsys.h"
 #include "common/str.h"
 #include "common/file.h"
+#include "common/stream.h"
+#include "math/utils.h"
 #include "graphics/surface.h"
 
 #include "orlando/jack.h"
 #include "orlando/orlando.h"
 #include "orlando/resource.h"
 #include "orlando/graphics.h"
+#include "orlando/scene.h"
 
 namespace Orlando {
 
-Jack::Jack(OrlandoEngine *vm) : Person("JACK"), _vm(vm) {
+namespace {
+
+// ROTP frames loaded into groups 13..20 (0-based indices into _framesRot).
+static const int kRotGroupFrames[8][4] = {
+	{ 15, 14, 13, 12 }, // frameID 13: ROTP16,15,14,13
+	{ 11, 10, 9, 8 },   // frameID 14: ROTP12,11,10,9
+	{ 7, 6, 5, 4 },     // frameID 15: ROTP8,7,6,5
+	{ 3, 2, 1, 0 },     // frameID 16: ROTP4,3,2,1
+	{ 1, 2, 3, 4 },     // frameID 17: ROTP2,3,4,5
+	{ 5, 6, 7, 8 },     // frameID 18: ROTP6,7,8,9
+	{ 9, 10, 11, 12 },  // frameID 19: ROTP10,11,12,13
+	{ 13, 14, 15, 16 }  // frameID 20: ROTP14,15,16,17
+};
+
+// Original table 0x502db4: number of subframes played for each turn group
+// while Jack is walking (DAT_008fbb2c is set before a turn queue starts).
+static int turnFrameCount(int group) {
+	static const int kCounts[21] = {
+		4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 8,
+		8, 8, 4, 4, 2, 3, 4, 4, 4, 4
+	};
+	if (group < 0 || group >= ARRAYSIZE(kCounts))
+		return 0;
+	return kCounts[group];
+}
+
+// Movement applied when an OBPL/PROPRO/OBPLBF/OBPLFB group finishes
+// (original FUN_0042b660 switch at 0x4311db). Values are multiplied by
+// the current perspective scale and the group's facing sign.
+static const int kTurnDeltaX[11] = { -40, -38, 12, 45, 43, 28, -26, -37, 85, -50, 50 };
+static const int kTurnDeltaY[11] = { 5, 14, 25, 10, -6, -23, -18, -13, 0, -10, 5 };
+
+static PFrame readPFrame(ResourceManager *resources, GraphicsManager *graphics,
+		const Common::String &pbmName, Common::SeekableReadStream *offsets) {
+	PFrame frame;
+	frame.surface = nullptr;
+	frame.offsetX = 0;
+	frame.offsetXFlip = 0;
+	frame.offsetY = 0;
+	frame.shadowX = 0;
+	frame.shadowY = 0;
+
+	if (Common::File *file = resources->loadResourceFile(pbmName)) {
+		frame.surface = graphics->loadPaletteBitmap(file);
+	}
+	if (offsets != nullptr && !offsets->eos()) {
+		frame.offsetX = offsets->readSint16LE();
+		frame.offsetXFlip = offsets->readSint16LE();
+		frame.offsetY = offsets->readSint16LE();
+	}
+	return frame;
+}
+
+static void freeFrames(Common::Array<PFrame> &frames) {
+	for (Common::Array<PFrame>::iterator i = frames.begin(); i != frames.end(); ++i) {
+		if (i->surface != nullptr) {
+			i->surface->free();
+			delete i->surface;
+			i->surface = nullptr;
+		}
+	}
+}
+
+} // End of anonymous namespace
+
+Jack::Jack(OrlandoEngine *vm) : Person("JACK"), _vm(vm), _turnEntry(0), _turnCol(0), _turning(false) {
 }
 
 Jack::~Jack() {
-	/*
-	for (int i = 0; i < ARRAYSIZE(_framesWalk); i++) {
-		if (_framesStay[i].surface != nullptr) {
-			_framesStay[i].surface->free();
-			delete _framesStay[i].surface;
-		}
-	}
-	*/
+	freeFrames(_framesRot);
+	for (Common::Array< Common::Array<PFrame> >::iterator i = _turnGroups.begin(); i != _turnGroups.end(); ++i)
+		freeFrames(*i);
 }
 
 Common::Array<PFrame> Jack::loadAnimation(const char *id, const int frames) {
@@ -67,6 +130,8 @@ Common::Array<PFrame> Jack::loadAnimation(const char *id, const int frames) {
 		frame.offsetX = offsets->readSint16LE();
 		frame.offsetXFlip = offsets->readSint16LE();
 		frame.offsetY = offsets->readSint16LE();
+		frame.shadowX = 0;
+		frame.shadowY = 0;
 		anim.push_back(frame);
 	}
 
@@ -85,6 +150,50 @@ Graphics::Surface *Jack::loadFrame(const char *id) {
 	return graphics->loadPaletteBitmap(resources->loadResourceFile(pbm));
 }
 
+void Jack::loadTurnFrames() {
+	ResourceManager *resources = _vm->getResourceManager();
+	GraphicsManager *graphics = _vm->getGraphicsManager();
+
+	// FUN_00416a30 loads ROTP01..17 and ROTP.SFB for normal Jack;
+	// FUN_00417de0 loads ROTW01..17 and ROTW.SFB for army Jack.
+	const bool army = _vm->getVariable("JACKISWOJ") != 0;
+	const char *rotPrefix = army ? "ROTW" : "ROTP";
+
+	_framesRot.clear();
+	Common::File *rotOffsets = resources->loadResourceFile(Common::String::format("%s.SFB", rotPrefix));
+	for (int i = 1; i <= 17; i++) {
+		Common::String pbm = Common::String::format("%s%02d.PBM", rotPrefix, i);
+		_framesRot.push_back(readPFrame(resources, graphics, pbm, rotOffsets));
+	}
+	delete rotOffsets;
+
+	_turnGroups.clear();
+	_turnGroups.resize(11);
+
+	// OBPL01..32: eight groups of four frames, offsets in OBPL_0..7.SFB.
+	for (int group = 0; group < 8; group++) {
+		Common::File *offsets = resources->loadResourceFile(Common::String::format("OBPL_%d.SFB", group));
+		for (int col = 0; col < 4; col++) {
+			const int frame = group * 4 + col + 1;
+			Common::String pbm = Common::String::format("OBPL%02d.PBM", frame);
+			_turnGroups[group].push_back(readPFrame(resources, graphics, pbm, offsets));
+		}
+		delete offsets;
+	}
+
+	// Group 8: PROPRO1..8, group 9: OBPLBF1..8, group 10: OBPLFB1..8.
+	const char *groupPrefixes[3] = { "PROPRO", "OBPLBF", "OBPLFB" };
+	for (int g = 0; g < 3; g++) {
+		const int group = 8 + g;
+		Common::File *offsets = resources->loadResourceFile(Common::String::format("%s.SFB", groupPrefixes[g]));
+		for (int i = 1; i <= 8; i++) {
+			Common::String pbm = Common::String::format("%s%d.PBM", groupPrefixes[g], i);
+			_turnGroups[group].push_back(readPFrame(resources, graphics, pbm, offsets));
+		}
+		delete offsets;
+	}
+}
+
 bool Jack::initialize() {
 	const int kWalkFrames = 12;
 	_framesWalk[kDirectionS] = loadAnimation("FRON", kWalkFrames);
@@ -99,7 +208,17 @@ bool Jack::initialize() {
 	_framesStay[kDirectionN] = { s = loadFrame("SSBA2"), 50, s->w - 50, 266 };
 	_framesStay[kDirectionSW] = { s = loadFrame("SSSP2"), 36, s->w - 36, 264 };
 	_framesStay[kDirectionNE] = { s = loadFrame("SSST2"), 46, s->w - 46, 260 };
+
+	loadTurnFrames();
 	return true;
+}
+
+void Jack::setScene(Scene *scene) {
+	_turning = false;
+	_turnEntries.clear();
+	_turnEntry = 0;
+	_turnCol = 0;
+	Person::setScene(scene);
 }
 
 void Jack::setPosition(const Vector2 &pos) {
@@ -114,6 +233,305 @@ void Jack::setPerspective(int yMin, int yMax, float scale) {
 	_scalePersp = scale;
 }
 
+void Jack::getOriginalFacing(int &dir, int &sign) const {
+	sign = _flipped ? -1 : 1;
+	switch (_dir) {
+	case kDirectionW:
+		dir = 1;
+		break;
+	case kDirectionN:
+		dir = 2;
+		break;
+	case kDirectionSW:
+		dir = 3;
+		break;
+	case kDirectionNE:
+		dir = 4;
+		break;
+	case kDirectionS:
+	default:
+		dir = 0;
+		sign = 1;
+		break;
+	}
+}
+
+void Jack::setTurnQueue(int count, int group0, int flip0, int group1, int flip1,
+		int group2, int flip2, int group3, int flip3) {
+	_turnEntries.clear();
+	const int groups[4] = { group0, group1, group2, group3 };
+	const int flips[4] = { flip0, flip1, flip2, flip3 };
+	for (int i = 0; i < count && i < 4; i++) {
+		TurnEntry entry;
+		entry.group = groups[i];
+		entry.flip = flips[i];
+		_turnEntries.push_back(entry);
+	}
+}
+
+void Jack::buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1) {
+	_turnEntries.clear();
+	const int os = oldSign;
+	const int ns = newSign;
+
+	// Transcribed in the original order from FUN_00411450 (0x4119d8..0x4123dc).
+	// Each matching branch replaces the queue, matching FUN_00410760 calls.
+	if (oldDir == 0 && newDir == 1) {
+		if (bVar1)
+			setTurnQueue(2, 2, -ns, 3, -ns);
+		else
+			setTurnQueue(2, 17, ns, 18, ns);
+	}
+	if (oldDir == 2 && newDir == 1) {
+		if (bVar1)
+			setTurnQueue(2, 6, ns, 7, ns);
+		else
+			setTurnQueue(2, 13, ns, 14, ns);
+	}
+	if (oldDir == 1 && newDir == 2) {
+		if (bVar1)
+			setTurnQueue(2, 4, -os, 5, -os);
+		else
+			setTurnQueue(2, 19, os, 20, os);
+	}
+	if (oldDir == 1 && newDir == 0) {
+		if (bVar1)
+			setTurnQueue(2, 0, os, 1, os);
+		else
+			setTurnQueue(2, 15, os, 16, os);
+	}
+	if (oldDir == 4 && newDir == 4 && os * ns == -1) {
+		if (bVar1)
+			setTurnQueue(2, 5, os, 6, os);
+		else
+			setTurnQueue(2, 20, ns, 13, os);
+	}
+	if (oldDir == 3 && newDir == 4 && os * ns == -1) {
+		if (bVar1)
+			setTurnQueue(2, 3, ns, 4, ns);
+		else
+			setTurnQueue(2, 18, -ns, 19, -ns);
+	}
+	if (oldDir == 4 && newDir == 3 && os * ns == -1) {
+		if (bVar1)
+			setTurnQueue(2, 7, ns, 0, ns);
+		else
+			setTurnQueue(2, 14, ns, 15, ns);
+	}
+	if (oldDir == 3 && newDir == 3 && os * ns == -1) {
+		if (bVar1)
+			setTurnQueue(2, 1, os, 2, os);
+		else
+			setTurnQueue(2, 16, os, 17, ns);
+	}
+	if (oldDir == 1 && newDir == 3) {
+		if (bVar1)
+			setTurnQueue(1, 0, ns);
+		else
+			setTurnQueue(1, 15, ns);
+	}
+	if (oldDir == 3 && newDir == 0) {
+		if (bVar1)
+			setTurnQueue(1, 1, os);
+		else
+			setTurnQueue(1, 16, os);
+	}
+	if (oldDir == 0 && newDir == 3) {
+		if (bVar1)
+			setTurnQueue(1, 2, -ns);
+		else
+			setTurnQueue(1, 17, ns);
+	}
+	if (oldDir == 3 && newDir == 1) {
+		if (bVar1)
+			setTurnQueue(1, 3, -ns);
+		else
+			setTurnQueue(1, 18, ns);
+	}
+	if (oldDir == 1 && newDir == 4) {
+		if (bVar1)
+			setTurnQueue(1, 4, ns);
+		else
+			setTurnQueue(1, 19, -ns);
+	}
+	if (oldDir == 4 && newDir == 2) {
+		if (bVar1)
+			setTurnQueue(1, 5, os);
+		else
+			setTurnQueue(1, 20, -os);
+	}
+	if (oldDir == 2 && newDir == 4) {
+		if (bVar1)
+			setTurnQueue(1, 6, -ns);
+		else
+			setTurnQueue(1, 13, -ns);
+	}
+	if (oldDir == 4 && newDir == 1 && os * ns == -1) {
+		if (bVar1)
+			setTurnQueue(1, 7, ns);
+		else
+			setTurnQueue(1, 14, ns);
+	}
+	if (oldDir == 1 && newDir == 1) {
+		if (bVar1) {
+			if (ns == -1 && os == 1)
+				setTurnQueue(1, 8, -1);
+			else if (ns == 1 && os == -1)
+				setTurnQueue(1, 8, 1);
+		} else if (ns == -1 && os == 1) {
+			setTurnQueue(4, 15, 1, 16, 1, 17, -1, 18, -1);
+		} else if (ns == 1 && os == -1) {
+			setTurnQueue(4, 19, -1, 20, -1, 13, 1, 14, 1);
+		}
+	}
+	if (oldDir == 0 && newDir == 2) {
+		if (bVar1)
+			setTurnQueue(1, 10, 1);
+		else
+			setTurnQueue(4, 17, 1, 18, 1, 19, 1, 20, 1);
+	}
+	if (oldDir == 2 && newDir == 0) {
+		if (bVar1)
+			setTurnQueue(1, 9, 1);
+		else
+			setTurnQueue(4, 13, 1, 14, 1, 15, 1, 16, 1);
+	}
+	if (oldDir == 4 && newDir == 3 && os * ns == 1)
+		setTurnQueue(4, 20, -ns, 13, ns, 14, ns, 15, ns);
+	if (oldDir == 3 && newDir == 4 && os * ns == 1)
+		setTurnQueue(4, 16, ns, 17, -ns, 18, -ns, 19, -ns);
+	if (oldDir == 1 && newDir == 4 && os * ns == 1)
+		setTurnQueue(3, 19, ns, 20, ns, 13, -ns);
+	if (oldDir == 1 && newDir == 3 && os * ns == -1)
+		setTurnQueue(3, 15, os, 16, os, 17, ns);
+	if (oldDir == 0 && newDir == 4)
+		setTurnQueue(3, 17, -ns, 18, -ns, 19, -ns);
+	if (oldDir == 2 && newDir == 3)
+		setTurnQueue(3, 13, ns, 14, ns, 15, ns);
+	if (oldDir == 3 && newDir == 2)
+		setTurnQueue(3, 18, os, 19, os, 20, os);
+	if (oldDir == 3 && newDir == 1 && os * ns == -1)
+		setTurnQueue(3, 16, -ns, 17, ns, 18, ns);
+	if (oldDir == 4 && newDir == 1 && os * ns == 1)
+		setTurnQueue(3, 20, -ns, 13, ns, 14, ns);
+	if (oldDir == 4 && newDir == 0)
+		setTurnQueue(3, 14, -os, 15, -os, 16, -os);
+}
+
+const PFrame *Jack::getTurnFrame(int group, int col) const {
+	if (col < 0)
+		return nullptr;
+
+	if (group >= 0 && group < 11) {
+		if (group >= (int)_turnGroups.size())
+			return nullptr;
+		const Common::Array<PFrame> &frames = _turnGroups[group];
+		if (col >= (int)frames.size())
+			return nullptr;
+		return &frames[col];
+	}
+
+	if (group >= 13 && group <= 20 && col >= 0 && col < 4) {
+		const int index = kRotGroupFrames[group - 13][col];
+		if (index >= 0 && index < (int)_framesRot.size())
+			return &_framesRot[index];
+	}
+	return nullptr;
+}
+
+void Jack::applyTurnDelta(int group, int flip) {
+	if (group < 0 || group > 10)
+		return;
+
+	// The original applies the group delta when the final subframe of the
+	// group is finished, using the current perspective scale (DAT_00503700).
+	calcDrawScale();
+	Vector2 pos = getPosition();
+	pos.x += kTurnDeltaX[group] * flip * _scaleDraw;
+	pos.y += kTurnDeltaY[group] * _scaleDraw;
+	setPosition(pos);
+}
+
+void Jack::drawTurnFrame(Scene *scene) {
+	if (!_turning || _turnEntry >= _turnEntries.size())
+		return;
+
+	const TurnEntry &entry = _turnEntries[_turnEntry];
+	const PFrame *frame = getTurnFrame(entry.group, _turnCol);
+	if (frame == nullptr)
+		return;
+
+	// FUN_0042b660 draws the body from the 6a3978 frame table using the SFB
+	// offsets in 7c6070 (the extra tables 5033c8/503478/503763/8fbb07 belong
+	// to the SHROT rotation-shadow path handled by FUN_00427ab0).
+	drawAt(*frame, entry.flip < 0, Vector2());
+	if (scene != nullptr)
+		scene->zSort(this);
+}
+
+bool Jack::advanceTurn() {
+	if (!_turning || _turnEntry >= _turnEntries.size()) {
+		_turning = false;
+		return false;
+	}
+
+	const TurnEntry entry = _turnEntries[_turnEntry];
+	const int count = turnFrameCount(entry.group);
+	_turnCol++;
+	if (_turnCol < count)
+		return true;
+
+	if (entry.group >= 0 && entry.group < 11)
+		applyTurnDelta(entry.group, entry.flip);
+
+	_turnEntry++;
+	_turnCol = 0;
+	if (_turnEntry >= _turnEntries.size()) {
+		_turning = false;
+		_turnEntries.clear();
+		_turnEntry = 0;
+		return false;
+	}
+	return true;
+}
+
+void Jack::update(uint32 time, Scene *scene) {
+	if (_turning) {
+		const int kMaxCatchUpSteps = 3;
+		const uint32 delay = _delay ? _delay : 1;
+		int steps = 0;
+		bool finishedTurn = false;
+
+		while (_turning && time >= _time + delay && steps < kMaxCatchUpSteps) {
+			_time += delay;
+			if (!advanceTurn()) {
+				finishedTurn = true;
+				break;
+			}
+			drawTurnFrame(scene);
+			steps++;
+		}
+
+		if (_turning && time >= _time + delay)
+			_time = (time > delay) ? time - delay : 0;
+
+		if (_turning)
+			return;
+
+		if (finishedTurn) {
+			// OBPL/PROPRO walking turns move Jack along an arc. The original
+			// b660 calls FUN_00411450 again when the queue finishes, which
+			// recomputes the velocity towards the target from the new position.
+			const float kScaleY = 0.3f;
+			const float angle = atan2((_dest.y - _pos.y) / kScaleY, _dest.x - _pos.x);
+			_walk.x = cos(angle) * _walkSpeed;
+			_walk.y = sin(angle) * _walkSpeed * kScaleY;
+		}
+	}
+
+	Person::update(time, scene);
+}
+
 void Jack::walkTo(const Common::Point &dest, uint32 time, int dir) {
 	const int kJackDirections[] = { 0, 3, 1, -4, 2, 4, -1, -3 };
 	if (dir != kDirectionNone) {
@@ -124,10 +542,42 @@ void Jack::walkTo(const Common::Point &dest, uint32 time, int dir) {
 			}
 		}
 	}
+
+	const bool wasActive = _turning || isWalking();
+	int oldDir = 0;
+	int oldSign = 1;
+	getOriginalFacing(oldDir, oldSign);
+
 	Person::walkTo(dest, time, dir);
+
+	int newDir = 0;
+	int newSign = 1;
+	getOriginalFacing(newDir, newSign);
+
+	const bool army = _vm->getVariable("JACKISWOJ") != 0;
+	const bool pointRotate = (_vm->getScene() != nullptr) && _vm->getScene()->isPointRotate();
+	// Original FUN_00411450: bVar1 is true only while already moving,
+	// POINTROTATE is 0 and the army flag (DAT_008fbae9) is clear.
+	const bool bVar1 = wasActive && !pointRotate && !army;
+
+	_turning = false;
+	_turnEntry = 0;
+	_turnCol = 0;
+	_turnEntries.clear();
+	buildTurnQueue(oldDir, oldSign, newDir, newSign, bVar1);
+
+	if (!_turnEntries.empty()) {
+		_turning = true;
+		drawTurnFrame(_vm->getScene());
+	}
 }
 
 void Jack::stay(int dir) {
+	_turning = false;
+	_turnEntries.clear();
+	_turnEntry = 0;
+	_turnCol = 0;
+
 	Person::stay(dir);
 	if (dir == kDirectionNone) {
 		dir = _dir;

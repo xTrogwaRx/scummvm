@@ -68,6 +68,8 @@ protected:
 	int _scrollX, _perspYMin, _perspYMax;
 	float _scalePersp;
 	float _brightness;
+	/** POINTROTATE flag (original DAT_0089cbdf): 0 allows walking turns, non-zero forces in-place ROTP turns. */
+	byte _pointRotate;
 	Common::Array<Common::Point> _lightSources;
 	Common::Array<Triangle> _walkRegions;
 	TextColor _textColors[3];
@@ -305,6 +307,8 @@ public:
 	float getBrightness() const { return _brightness; }
 	float getPersonBrightness(float posX, float posY, float drawScale, float shadowScale) const;
 	void setBrightness(float brightness) { _brightness = brightness; }
+	bool isPointRotate() const { return _pointRotate != 0; }
+	void setPointRotate(int value) { _pointRotate = (byte)value; }
 
 	/** Sprite-shadow commands (SETSHADOW and friends). */
 	void setShadow(const Common::String &id, int mode);

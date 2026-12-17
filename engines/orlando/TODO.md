@@ -25,6 +25,7 @@ HEAD на момент обновления: `47cc903fa79`
 Для этих команд/подсистем логика сверена с оригинальным кодом (case/FUN), известных упрощений нет:
 
 - `SETFRAME` — case `0x27` / switch `0x26`: mode `0/2/4`, зеркальный кадр `(frame+6)%12`, текущий/предыдущий знак направления, `JACK`-специфика; `WalkTo` не сбрасывает кадр.
+- `POINTROTATE` — парсер `0x6d`, case `0x6c`: аргумент пишется байтом в `DAT_0089cbdf`/`DAT_00524b30`, при старте сцены сбрасывается в `0`. В `FUN_00411450` флаг выбирает ветку поворота Джека: при уже идущем персонаже и `POINTROTATE 0` играются кадры ходьбы-поворота `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB` (`bVar1=true`, группы `0..10`, со смещением позиции по `FUN_0042b660` `0x4311db`), а при `POINTROTATE 1`, в покое или для `JACKISWOJ` — кадры разворота на месте `ROTP`/`ROTW` (группы `13..20`); последовательности групп и знаки перенесены из `FUN_00411450`, тело рисуется с SFB-смещениями (`ROTP.SFB`, `OBPL_*.SFB`, `PROPRO.SFB`, `OBPLBF/OBPLFB.SFB`). Тени поворота `SHROT` пока не специализированы (общая тень персонажа).
 - `HIDEFACEAT` — парсер `0x5f`, case `0x5e`, отложенный флаг `DAT_00750a90`/`DAT_007cd058`; скрытие через `FUN_00413dc0` → `FUN_00413d40` только после завершения курсора (`DAT_008a69b9 == 0`).
 - `ACTIVEMACROANIMA` — парсер `0x73`, case `0x72`; таблица `DAT_006e00a0`/`DAT_007a33c8`, проверка записи и счётчика кадров в `FUN_0042b660`, сброс при старте сцены.
 - `ACTIVEMACROAT` — парсер `0x45`, case `0x44`; один отложенный макрос, счётчик `DAT_006da264`, активация при равенстве `DAT_008fba00`.
@@ -80,7 +81,7 @@ HEAD на момент обновления: `47cc903fa79`
 **Неизвестные команды (`cmdUnknown`) — 70 штук по таблице интерпретатора:**
 
 - 18 помечены как неиспользуемые: `ANYKEY`, `CURSORAS`, `EXITGAME`, `EXITTODOS`, `GAMEOVER`, `HIDETALK`, `INCLUDE`, `MESSAGE`, `MIXING`, `MOVEAR`, `PAUSE`, `RUNFILM`, `SHOOT`, `SHOWFRAME`, `SHOWFRAMEDIR`, `SLAP`, `STOPANIMAFRAME`, `UNLOCKCANAL`.
-- 52 реально встречаются в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `IGNOREAREA`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `LOOKTO`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `PINAREA`, `POINTINSECAREA`, `POINTINWALKAREA`, `POINTROTATE`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `ROTATETO`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETAREA`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SETSPECAREA`, `SHOOTF`, `SLAPF`, `TAKE`, `TALKRANDOM`, `TALKRANDOMINDEX`, `UNBLOCKMACRO`, `UNLOCKWALK`.
+- 51 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `IGNOREAREA`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `LOOKTO`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `PINAREA`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `ROTATETO`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETAREA`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SETSPECAREA`, `SHOOTF`, `SLAPF`, `TAKE`, `TALKRANDOM`, `TALKRANDOMINDEX`, `UNBLOCKMACRO`, `UNLOCKWALK`.
 
 **Отсутствующие подсистемы:**
 
@@ -88,7 +89,7 @@ HEAD на момент обновления: `47cc903fa79`
 - **Инвентарь/предметы/UI** — `EXTRA`, `TAKE`, `PICKUP`, `GIVE`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `HAVEGUN`, `HAVETOOL`, `ITEMPRESENT`, `MOUSETOTOOL` и связанные экраны.
 - **Pathfinding и walk-зоны** — `WALKTO`/`WALKTODIR`, `SETAREA`, `SETSPECAREA`, `IGNOREAREA`, `PINAREA`, `LOCKWALK`/`UNLOCKWALK`, `CHKDISTANCE`, `POINTINWALKAREA`/`POINTINSECAREA`.
 - **Камера/скролл/перспектива** — `SCROLL*`, `SETSCROLL*`, `SETPOSSCROLL`, `SETSHIFTX`.
-- **Глобальные фильмы, повороты и боевые/диалоговые ветки** — `RUNGLOBALFILMP`, `ROTATETO`, `POINTROTATE`, `LOOKTO`, `SLAPF`/`SHOOTF`, `TALKRANDOM`/`TALKRANDOMINDEX`, `JACKTEMPO`, `RELATIVEMULP`.
+- **Глобальные фильмы, повороты и боевые/диалоговые ветки** — `RUNGLOBALFILMP`, `ROTATETO`, `LOOKTO`, `SLAPF`/`SHOOTF`, `TALKRANDOM`/`TALKRANDOMINDEX`, `JACKTEMPO`, `RELATIVEMULP`.
 - **Прочее** — `SETDARKNESSANIMA`, `AUTOINCRANGE`, `RANDOM`, `MUSICVOLUME`, `IFMOUSEXM`/`IFMOUSEXW`, `CLEARMENUBAR`, `REFRESHSCREEN`, `BLOCKMACRO`/`UNBLOCKMACRO`, `BRIGHTNESSE`.
 - **Отрисовка** — dirty-rect отрисовка отложена; покадровая точность и интерполяция сознательно не добавляются.
 
@@ -99,7 +100,7 @@ HEAD на момент обновления: `47cc903fa79`
 ## Ближайшие задачи
 
 - [ ] `[!]` **WALKTO** — портировать поиск пути и walk-зоны. Сейчас персонаж идёт по прямой.
-- [ ] `[!]` **Неизвестные команды из реальных скриптов** — в первую очередь `RUNGLOBALFILMP`, `TAKE`/`PICKUP`/`GIVE`/`NOHAVE`/`HAVETOOL`/`NOHAVETOOL`, `ROTATETO`/`POINTROTATE`/`LOOKTO`, `SLAPF`/`SHOOTF`, `TALKRANDOM`, `MACRODESTRUCTOR`, `JACKTEMPO`/`RELATIVEMULP` (см. аудит выше).
+- [ ] `[!]` **Неизвестные команды из реальных скриптов** — в первую очередь `RUNGLOBALFILMP`, `TAKE`/`PICKUP`/`GIVE`/`NOHAVE`/`HAVETOOL`/`NOHAVETOOL`, `ROTATETO`/`LOOKTO`, `SLAPF`/`SHOOTF`, `TALKRANDOM`, `MACRODESTRUCTOR`, `JACKTEMPO`/`RELATIVEMULP` (см. аудит выше).
 - [ ] **SAVEABLE** — оригинальный case `0xa0`.
 - [ ] **Save/load** — не реализован. В оригинале заголовок сейва содержит `normal ver`/`light ver`, а загрузка (`FUN_00409090`) принимает только сейв, совпадающий с текущим `EasyVer`; `LIGHTVER` восстанавливается из сейва, а не из настроек.
 - [ ] `[blocked]` **EXTRA** — журнал, карта, инвентарь, помощь; нужна отдельная UI-подсистема.
@@ -179,7 +180,7 @@ HEAD на момент обновления: `47cc903fa79`
 - [x] `SHADOWONE` — выбирает объект через `DAT_007cc4f8`; его тень рисуется последней, поверх остальных теней (`DAT_007d2c70`). Команда не включает и не меняет режим тени.
 - [x] `ANIMASHADOW` — секции `SHADn` из `.ACI` читаются как пути смещений; тень привязана к элементу и его кадру (`FUN_0042b660`), кадр пути сбрасывается при включении, при `NULL`/завершении учитывается флаг удаления. В оригинале такая тень рисуется только для `JACK`.
 - [x] Привязка/якоря и тайминг: тени людей используют логическую позицию персонажа (`FUN_00428ce0`, смещение `55×14`), `SHIFTSHADOWP` добавляется к якорю в масштабированных координатах (`pos + shift * scale`, `FUN_0042b660`), у активной вставки — собственные смещения тени из ICS (`+0x720a64/+0x720a66`, с учётом знака направления и масштаба), `SHOWSHADOW` — объектные смещения `60×15`, `PUTSHADOW` — `55×14`; `SHADOWBY` рисует кастомную маску от позиции элемента + смещения (`FUN_004135e0`/`FUN_004136c0`). Счётчики fade персонажа обновляются в момент фактической перерисовки владельца (`FUN_0042b660` вызывает `FUN_00428ce0` на каждом кадре ходьбы/вставки), а у статичного персонажа тень остаётся на последнем отрисованном состоянии; при `MINSHADOW` индекс палитрового банка тоже масштабируется как `trunc(mode * counter / frames)` (`FUN_00428ce0`), поэтому тень светлеет по мере уменьшения, а `MAXSHADOW` использует исходный банк; путь `ANIMASHADOW` пока обновляется с частотой сцены ~10 Гц. Максимальный масштаб тени ограничен `0.99`. При остановке `WalkTo` проверка дистанции выполняется до шага, но текущий кадр ещё делает последний шаг и дорисовывается (`FUN_0042b660`); иначе персонаж и тень останавливаются на 4 px раньше. Смещения якоря (`55×14`, `60×15`) вычитаются в float-пространстве с усечением только итоговой координаты (`FUN_00428ce0`, `FUN_00419090`, `FUN_00418e20`, `FUN_00419460`).
-- [ ] Палитровые банки теней перенесены точно (`kShadowPalette`, таблица `FUN_0046debc`); полный z-порядок теней; `MINSHADOW`/`MAXSHADOW` для второго слота `JACK 1` пока применяются к основной тени (отдельная тень вставки не портирована).
+- [ ] Палитровые банки теней перенесены точно (`kShadowPalette`, таблица `FUN_0046debc`); полный z-порядок теней; `MINSHADOW`/`MAXSHADOW` для второго слота `JACK 1` пока применяются к основной тени (отдельная тень вставки не портирована); при повороте Джека используется общая тень персонажа вместо кадров `SHROT01..17` (`FUN_00427ab0`, смещения `5033c8`/`503478`/`503763`).
 - [x] `SETSPECSHADOW` — кастомная маска тени из PBM-элемента (`FUN_0041a2c0` case `0x99`, `FUN_00428ce0` → `FUN_0046bc60`/`FUN_0046dda0`).
 
 ---
@@ -204,6 +205,7 @@ HEAD на момент обновления: `47cc903fa79`
 | `CHWINDOW` | `[x]` | `FUN_00413390` → `FUN_00479e10` задаёт прямоугольник клипа `left/top/right/bottom` в дескрипторе окна (у `JACK`/элементов при необходимости обновляются дополнительные окна). В порте `Window::drawFrom` очищает не только текущий `_clip`, но и прямоугольник предыдущего блита, поэтому старые копии спрайта вне клипа не накапливаются и не появляются при последующем расширении `CHWINDOW`; warning для `CAR1`/`CAR2` сохранён. |
 | `MOVEP` / `SETPOSITION` | `[~]` | Нет перспективы/камеры. |
 | `STAY` | `[~]` | Неполное сопоставление суффиксов. |
+| `POINTROTATE` | `[x]` | Парсер `0x6d`, case `0x6c`: байтовый флаг `DAT_0089cbdf`/`DAT_00524b30`, сброс в `0` при старте сцены. Для Джека реализованы обе ветки `FUN_00411450`: `ROTP`/`ROTW` (разворот на месте; при `POINTROTATE 1`, в покое и для `JACKISWOJ`) и `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB` (ходьба-поворот при уже идущем персонаже и `POINTROTATE 0`, с переносом позиции по `FUN_0042b660` `0x4311db`); последовательности групп/знаков перенесены из `FUN_00411450`, SFB-смещения из `ROTP.SFB`/`OBPL_*.SFB`/`PROPRO.SFB`/`OBPLBF.SFB`/`OBPLFB.SFB`. Тень поворота `SHROT` пока не специализирована. Требуется проверка в игре (`SC026` и др.). |
 | `EFFECTVOLUME` | `[x]` | Громкость по последнему аргументу; `0` останавливает эффект. |
 | `SETCHKPRIOR` | `[~]` | `SETCHKPRIOR <person> <0/1>` (оригинальный case `0x34`, в switch `0x33`): флаг автоматической проверки z-порядка хранится у персонажа (`DAT_007d40dc`, для `JACK` — `DAT_00857f13`), при старте сцены сбрасывается в `1`; при `0` автоматический `zSort` пропускается, ручные `PUNDERE`/`POVERE`/`PUNDERP` работают как раньше. Сам `zSort` переписан по `FUN_0042b660`: перемещается **текущее окно** (персонажа) относительно других, персонажи сравниваются по Y, а элементы — по геометрии их 4-точечного quad из CCG (`FUN_004031c0`/`403240` для JACK и `FUN_004032c0`/`4034f0` + `FUN_00403430` для остальных); проверка запускается при обработке кадра ходьбы/вставки или `SETFRAME` и сравнивает только объекты, чьи нарисованные прямоугольники пересекаются с текущим кадром (список пересечений в оригинале собирает `FUN_004751c0` из `FUN_00477bf0`); поэтому `POL2` остаётся поверх `JBKA` в `SC001`, а далёкий `PET.001` не ставит его ниже. Это также исправляет самопроизвольное всплытие `LAMPA.001` над полицейскими при полёте птиц `PTAK/PTAK2`. Требуется проверка в игре. |
 | `SAVEABLE` | `[ ]` | Оригинальный case `0xa0`. |
@@ -254,6 +256,7 @@ HEAD на момент обновления: `47cc903fa79`
 - [x] `CHWINDOW` через clip-прямоугольник.
 - [x] `BRIGHTNESS` по палитровой формуле оригинала: персональное затемнение PBM-спрайтов, без глобального затемнения фона.
 - [x] `SETFRAME` по Ghidra (case `0x27`/switch `0x26`).
+- [x] `POINTROTATE` по Ghidra (case `0x6c`, флаг `DAT_0089cbdf`; повороты `ROTP`/`ROTW` и `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB`).
 - [x] `HIDEFACEAT` с отложенным скрытием после курсора `TALK`/`DIALOG`.
 - [x] `ACTIVEMACROANIMA` (триггеры по кадру/записи анимации).
 - [x] `ACTIVEMACROAT` (отложенная активация макроса по счётчику главного цикла).

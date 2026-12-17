@@ -95,6 +95,8 @@ protected:
 
 	void calcDrawScale();
 	void setDirection(int dir);
+	/** Draws a frame at an optional screen-space offset from the person position. */
+	void drawAt(const PFrame &frame, bool flipped, const Vector2 &screenOffset);
 public:
 	Person(const Common::String &id);
 	virtual ~Person();
@@ -114,7 +116,7 @@ public:
 	void setCheckPriority(bool enabled) { _checkPriority = enabled; }
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
 	void setPerspectiveYMin(int perspective) { _perspYMin = perspective; }
-	void setScene(Scene *scene) { _scene = scene; }
+	virtual void setScene(Scene *scene) { _scene = scene; }
 	Window *getWindow() { return _window; }
 	void setWindow(Window *window) {
 		delete _window;
@@ -130,7 +132,7 @@ public:
 
 	bool load(TextParser &parser, Scene *scene);
 	void setData(uint32 delay, float scale, int perspective, int walk);
-	void update(uint32 time, Scene *scene);
+	virtual void update(uint32 time, Scene *scene);
 	/** Redraws the current walk frame (used by SETFRAME's forced update). */
 	void redraw();
 	void draw(const PFrame &frame, bool flipped);

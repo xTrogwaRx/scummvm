@@ -28,24 +28,57 @@
 namespace Orlando {
 
 class OrlandoEngine;
+class Scene;
 
 /**
  * The player character Jack Orlando.
  */
 class Jack : public Person {
+	struct TurnEntry {
+		int group;
+		int flip;
+	};
+
 	OrlandoEngine *_vm;
 	PFrame _framesStay[kDirections];
 
+	// ROTP01..17 (or ROTW01..17 for army Jack). These are the in-place
+	// turn frames, selected by POINTROTATE or while standing still.
+	Common::Array<PFrame> _framesRot;
+
+	// Turn groups 0..7: OBPL (4 frames each, OBPL_0..7.SFB),
+	// 8: PROPRO (8 frames), 9: OBPLBF (8 frames), 10: OBPLFB (8 frames).
+	// These are the original walking-turn frames selected when already
+	// moving with POINTROTATE 0.
+	Common::Array< Common::Array<PFrame> > _turnGroups;
+
+	Common::Array<TurnEntry> _turnEntries;
+	uint _turnEntry;
+	int _turnCol;
+	bool _turning;
+
 	Common::Array<PFrame> loadAnimation(const char *id, const int frames);
 	Graphics::Surface *loadFrame(const char *id);
+	void loadTurnFrames();
+
+	void getOriginalFacing(int &dir, int &sign) const;
+	void setTurnQueue(int count, int group0, int flip0, int group1 = 0, int flip1 = 0,
+		int group2 = 0, int flip2 = 0, int group3 = 0, int flip3 = 0);
+	void buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1);
+	const PFrame *getTurnFrame(int group, int col) const;
+	void applyTurnDelta(int group, int flip);
+	void drawTurnFrame(Scene *scene);
+	bool advanceTurn();
 
 public:
 	Jack(OrlandoEngine *vm);
 	~Jack();
 	bool initialize();
 
+	void setScene(Scene *scene) override;
 	void setPosition(const Vector2 &pos) override;
 	void setPerspective(int yMin, int yMax, float scale);
+	void update(uint32 time, Scene *scene) override;
 	void walkTo(const Common::Point &dest, uint32 time, int dir = kDirectionNone) override;
 	void stay(int dir = kDirectionNone) override;
 };

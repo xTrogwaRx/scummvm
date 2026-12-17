@@ -286,7 +286,7 @@ public:
 	bool playFilm(const Common::String &id, const Common::Point &pos, int mode);
 	bool isFilmActive() const;
 	void showTalkPhrase(const Common::String &text, int width, const Common::String &speaker, float speechDurationSeconds = 0.0f, float cursorFactor = 0.014f);
-	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom = false, char faceSide = 0, uint16 faceFill = 0, uint32 talkDurationMs = 0);
+	void setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, char faceSide, uint16 faceFill, uint32 talkDurationMs, const Common::Array<byte> &mouthPattern);
 	void setTalkDialog(Dialog *dialog) { _talkDialog = dialog; }
 	void setTalkTimer(uint32 textLength, uint32 cursorDurationMs);
 	bool isTalkActive() const { return _talkActive; }

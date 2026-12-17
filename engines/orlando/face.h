@@ -25,6 +25,7 @@
 
 #include "common/str.h"
 #include "common/rect.h"
+#include "common/array.h"
 
 namespace Graphics {
 	struct Surface;
@@ -43,7 +44,7 @@ class Face {
 	Common::String _id;
 	uint16 _textColor;
 	uint32 _talkCursor;
-	uint32 _talkLength;
+	Common::Array<byte> _mouthPattern;
 	uint32 _talkDuration;
 	uint32 _talkStartTime;
 	bool _talkTimingStarted;
@@ -61,7 +62,7 @@ public:
 			const char * const *mouths, const Common::Point &eyesPos, const Common::Point &mouthPos);
 	uint16 getTextColor() const { return _textColor; }
 	void setTextColor(uint16 color) { _textColor = color; }
-	void startTalking(uint32 length, uint32 durationMs = 0);
+	void startTalking(const Common::Array<byte> &mouthPattern, uint32 durationMs = 0);
 	void stopTalking();
 	void draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time, int idleEyeFrame = 0, bool mirrored = false);
 };

@@ -56,6 +56,80 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 	}
 }
 
+namespace {
+
+// Original FUN_00406810 character table at 0x502bb0. The 8086 code indexes
+// it with a signed byte (movsx), so bytes >= 0x80 map below 0x502bb0; the
+// arrays below are the full 256-entry signed lookup, identical in EN/RU EXEs.
+static const uint8 kCursorMouthCode[256] = {
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 4, 0, 1, 2, 4, 1, 1, 1, 2, 1, 1, 2, 0, 1, 4,
+	0, 1, 1, 1, 1, 3, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0,
+	0, 4, 0, 1, 2, 4, 1, 1, 1, 2, 1, 1, 2, 0, 1, 4,
+	0, 1, 1, 1, 1, 3, 0, 0, 1, 2, 1, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 66, 0, 1, 0, 1, 0, 1, 0,
+	1, 0, 244, 84, 66, 101, 145, 0, 158, 0, 185, 0, 54, 70, 90, 111,
+	74, 49, 121, 90, 71, 80, 0, 128, 3, 3, 1, 2, 2, 1, 6, 0
+};
+
+static const uint8 kCursorMouthCount[256] = {
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+	2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 2, 1,
+	1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1,
+	1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2,
+	1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1,
+	1, 2, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 2,
+	1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 69, 0, 0, 0, 0, 0,
+	0, 0, 253, 60, 96, 60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 4, 3, 0, 0
+};
+
+// Original DAT_005036cc used by FUN_00406750 when a TALK has no voice.
+static const uint8 kFallbackMouthSequence[] = { 0, 2, 4, 3, 1, 2, 4, 3, 1, 3 };
+
+Common::Array<byte> buildTalkMouthPattern(const Common::String &text, bool hasVoice) {
+	Common::Array<byte> pattern;
+	if (!hasVoice) {
+		// FUN_00406750: length = strlen(text), pattern[i] = DAT_005036cc[i % 10].
+		for (uint32 i = 0; i < text.size(); ++i)
+			pattern.push_back(kFallbackMouthSequence[i % ARRAYSIZE(kFallbackMouthSequence)]);
+		return pattern;
+	}
+
+	// FUN_00406810: two leading zero frames, per-character mouth runs from
+	// the signed-byte table, then ten trailing zero frames.
+	pattern.push_back(0);
+	pattern.push_back(0);
+	for (uint32 i = 0; i < text.size(); ++i) {
+		const signed char c = (signed char)text[i];
+		const int index = (c < 0) ? 256 + (int)c : (int)c;
+		const uint8 code = kCursorMouthCode[index];
+		const uint8 count = kCursorMouthCount[index];
+		for (uint8 j = 0; j < count; ++j)
+			pattern.push_back(code);
+	}
+	for (int i = 0; i < 10; ++i)
+		pattern.push_back(0);
+	return pattern;
+}
+
+} // End of anonymous namespace
+
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
@@ -1081,7 +1155,14 @@ Person *Scene::getPerson(const Common::String &id) {
 }
 
 void Scene::showFace(const Common::String &id, char side, bool mirrored) {
-	Face *face = getFace(id);
+	// Original SHOWFACE case 0x17: when DAT_008fbae9 (the JACKISWOJ script
+	// variable) is set, face index DAT_00539a60 ("JACK") is replaced with
+	// DAT_0055676a ("JACKWOJ").
+	Face *face = nullptr;
+	if (id == "JACK" && _vm->getVariable("JACKISWOJ") != 0)
+		face = getFace("JACKWOJ");
+	else
+		face = getFace(id);
 	if (face == nullptr) {
 		warning("Scene: Face %s not found", id.c_str());
 		return;
@@ -1097,7 +1178,7 @@ void Scene::showFace(const Common::String &id, char side, bool mirrored) {
 		_rightBlinkActive = false;
 		_rightBlinkStep = 0;
 	}
-	face->startTalking(0);
+	face->stopTalking();
 }
 
 void Scene::hideFace(char side) {
@@ -1236,17 +1317,19 @@ void Scene::showTalkPhrase(const Common::String &text, int width, const Common::
 	// cursor step, so the cursor ends after DAT_008b1bdc / factor logic
 	// ticks regardless of the cursor table length.
 	const uint32 textLength = text.size();
-	const float durationSeconds = (speechDurationSeconds > 0.0f)
+	const bool hasVoice = speechDurationSeconds > 0.0f;
+	const float durationSeconds = hasVoice
 			? speechDurationSeconds
 			: (float)textLength / 10.0f;
 	const uint32 cursorTicks = (uint32)ceilf(durationSeconds / cursorFactor);
 	const uint32 cursorDurationMs = cursorTicks * kLogicTickMs;
+	const Common::Array<byte> mouthPattern = buildTalkMouthPattern(text, hasVoice);
 
 	// FUN_00413cc0 marks the active portrait side: RIGHT gets 'R'; LEFT,
 	// person, JACK and POS all get 'L'. While that side is marked, b660
 	// skips its idle-frame blink branch because FUN_00413dc0 drives it.
 	_talkFaceSide = (speaker == "RIGHT") ? 'R' : 'L';
-	setTalkText(text, 2, width, pos, align, bottom, faceSide, faceFill, cursorDurationMs);
+	setTalkText(text, 2, width, pos, align, bottom, faceSide, faceFill, cursorDurationMs, mouthPattern);
 	setTalkTimer(textLength, cursorDurationMs);
 }
 
@@ -1255,17 +1338,27 @@ uint16 Scene::getFaceTextColor(char side) const {
 	return face != nullptr ? face->getTextColor() : 0;
 }
 
-void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, char faceSide, uint16 faceFill, uint32 talkDurationMs) {
+void Scene::setTalkText(const Common::String &text, int color, int width, const Common::Point &pos, Graphics::TextAlign align, bool bottom, char faceSide, uint16 faceFill, uint32 talkDurationMs, const Common::Array<byte> &mouthPattern) {
 	_talkText = text;
 	_talkColor = CLIP<int>(color, 0, ARRAYSIZE(_textColors) - 1);
 	_talkFaceFill = faceFill;
-	const uint32 talkLength = text.size();
-	// Only the speaking portrait moves its mouth. Reset the other portrait so
-	// an earlier TALK cannot leave it animating in parallel.
-	if (_faceLeft != nullptr)
-		_faceLeft->startTalking(faceSide == 'L' ? talkLength : 0, faceSide == 'L' ? talkDurationMs : 0);
-	if (_faceRight != nullptr)
-		_faceRight->startTalking(faceSide == 'R' ? talkLength : 0, faceSide == 'R' ? talkDurationMs : 0);
+	// Only explicit TALK LEFT / TALK RIGHT draw and animate the portrait.
+	// For person/JACK/POS original TALK sets DAT_0085ce44=1, so FUN_00413dc0
+	// advances the cursor but skips face redraw (the left idle blink is still
+	// suppressed through FUN_00413cc0's DAT_0089d4ab flag). Reset the other
+	// portrait so an earlier TALK cannot leave it animating in parallel.
+	if (_faceLeft != nullptr) {
+		if (faceSide == 'L')
+			_faceLeft->startTalking(mouthPattern, talkDurationMs);
+		else
+			_faceLeft->stopTalking();
+	}
+	if (_faceRight != nullptr) {
+		if (faceSide == 'R')
+			_faceRight->startTalking(mouthPattern, talkDurationMs);
+		else
+			_faceRight->stopTalking();
+	}
 	_talkWidth = width;
 	_talkPos = pos;
 	_talkAlign = align;

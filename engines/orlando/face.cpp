@@ -30,7 +30,7 @@
 
 namespace Orlando {
 
-Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkLength(0), _talkDuration(0), _talkStartTime(0), _talkTimingStarted(false), _head(nullptr) {
+Face::Face(const Common::String &id) : _id(id), _textColor(0xffff), _talkCursor(0), _talkDuration(0), _talkStartTime(0), _talkTimingStarted(false), _head(nullptr) {
 	memset(_eyes, 0, sizeof(_eyes));
 	memset(_mouth, 0, sizeof(_mouth));
 }
@@ -84,9 +84,9 @@ bool Face::loadFromFcc(TextParser &parser, Scene *scene) {
 	return true;
 }
 
-void Face::startTalking(uint32 length, uint32 durationMs) {
+void Face::startTalking(const Common::Array<byte> &mouthPattern, uint32 durationMs) {
 	_talkCursor = 0;
-	_talkLength = length;
+	_mouthPattern = mouthPattern;
 	_talkDuration = durationMs;
 	_talkStartTime = 0;
 	_talkTimingStarted = false;
@@ -94,7 +94,7 @@ void Face::startTalking(uint32 length, uint32 durationMs) {
 
 void Face::stopTalking() {
 	_talkCursor = 0;
-	_talkLength = 0;
+	_mouthPattern.clear();
 	_talkDuration = 0;
 	_talkStartTime = 0;
 	_talkTimingStarted = false;
@@ -115,7 +115,8 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 	// length (or the synthetic length when there is no voice) and the
 	// original 0.014/0.013 rate factors, so spread the text cursor over it.
 	static const uint32 kCursorInterval = 33;
-	if (_talkLength > 0) {
+	const uint32 patternLength = _mouthPattern.size();
+	if (patternLength > 0) {
 		if (!_talkTimingStarted) {
 			_talkStartTime = time;
 			_talkTimingStarted = true;
@@ -125,14 +126,14 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 		if (_talkDuration > 0) {
 			const uint32 elapsed = time - _talkStartTime;
 			if (elapsed >= _talkDuration)
-				targetCursor = _talkLength;
+				targetCursor = patternLength;
 			else
-				targetCursor = (uint32)((uint64)elapsed * _talkLength / _talkDuration);
+				targetCursor = (uint32)((uint64)elapsed * patternLength / _talkDuration);
 		} else {
 			targetCursor = (time - _talkStartTime) / kCursorInterval;
 		}
-		if (targetCursor > _talkLength)
-			targetCursor = _talkLength;
+		if (targetCursor > patternLength)
+			targetCursor = patternLength;
 
 		while (_talkCursor < targetCursor)
 			_talkCursor++;
@@ -144,7 +145,7 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 	// at DAT_0086324e % 100 == 0 and lasts five cursor steps.
 	static const byte kBlinkSequence[] = { 0, 1, 2, 1, 0 };
 	int eyeFrame = idleEyeFrame;
-	if (_talkLength > 0) {
+	if (patternLength > 0) {
 		const uint32 blinkPhase = _talkCursor % 100;
 		eyeFrame = (blinkPhase < ARRAYSIZE(kBlinkSequence)) ? kBlinkSequence[blinkPhase] : 0;
 	}
@@ -155,11 +156,12 @@ void Face::draw(GraphicsManager *graphics, const Common::Point &pos, uint32 time
 		graphics->drawTransparent(*_eyes[eyeFrame], pos + Common::Point(eyeX, _eyesPos.y), Common::Rect(), mirrored, 1.0f);
 	}
 
-	// DAT_005036cc is the original 10-step mouth sequence.
-	static const byte kMouthSequence[] = { 2, 0, 3, 4, 2, 1, 3, 4, 3, 1 };
+	// Mouth frames come from the cursor pattern built by FUN_00406810
+	// (voiced text) or FUN_00406750 (DAT_005036cc fallback). FUN_00413dc0
+	// draws pattern[cursor] % 5.
 	int mouthFrame = 0;
-	if (_talkCursor < _talkLength)
-		mouthFrame = kMouthSequence[_talkCursor % ARRAYSIZE(kMouthSequence)] % ARRAYSIZE(_mouth);
+	if (_talkCursor < patternLength)
+		mouthFrame = _mouthPattern[_talkCursor] % ARRAYSIZE(_mouth);
 
 	if (_mouth[0] != nullptr) {
 		const int mouthWidth = _mouth[0]->w;

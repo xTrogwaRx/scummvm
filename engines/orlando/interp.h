@@ -438,6 +438,12 @@ class ScriptInterpreter {
 	 */
 	bool cmdPointRotate(const MacroCommand &cmd);
 	/**
+	 * ROTATETO <x> <y>:
+	 * Stops Jack, turns him in place toward (x,y), and waits for the ROTP
+	 * rotation queue to finish (original FUN_0041a2c0 case 0x76).
+	 */
+	bool cmdRotateTo(const MacroCommand &cmd);
+	/**
 	 * SETFRAME <person> <frame> <mode>
 	 * Selects the current walk frame. Mode 0 stores it directly; modes 2/4
 	 * mirror it with (frame + 6) % 12 depending on the current/previous

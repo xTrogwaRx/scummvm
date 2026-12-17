@@ -56,15 +56,19 @@ class Jack : public Person {
 	uint _turnEntry;
 	int _turnCol;
 	bool _turning;
+	bool _turnUseIdleCounts;
+	bool _turnResumeWalk;
 
 	Common::Array<PFrame> loadAnimation(const char *id, const int frames);
 	Graphics::Surface *loadFrame(const char *id);
 	void loadTurnFrames();
 
 	void getOriginalFacing(int &dir, int &sign) const;
+	void getFacingForPoint(const Common::Point &target, int &dir, int &sign) const;
+	void setOriginalFacing(int dir, int sign);
 	void setTurnQueue(int count, int group0, int flip0, int group1 = 0, int flip1 = 0,
 		int group2 = 0, int flip2 = 0, int group3 = 0, int flip3 = 0);
-	void buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1);
+	void buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1, bool rotateInPlace = false);
 	const PFrame *getTurnFrame(int group, int col) const;
 	void applyTurnDelta(int group, int flip);
 	void drawTurnFrame(Scene *scene);
@@ -80,6 +84,9 @@ public:
 	void setPerspective(int yMin, int yMax, float scale);
 	void update(uint32 time, Scene *scene) override;
 	void walkTo(const Common::Point &dest, uint32 time, int dir = kDirectionNone) override;
+	/** Implements ROTATETO: stop walking and turn in place toward target (returns true if a turn queue started). */
+	bool rotateTo(const Common::Point &target, uint32 time);
+	bool isTurning() const { return _turning; }
 	void stay(int dir = kDirectionNone) override;
 };
 

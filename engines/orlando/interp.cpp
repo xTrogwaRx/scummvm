@@ -155,7 +155,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdActiveMacroAnima,
 	&ScriptInterpreter::cmdUnknown, // Pause: unused
 	&ScriptInterpreter::cmdUnknown, // ExitGame: unused
-	&ScriptInterpreter::cmdUnknown, // RotateTo
+	&ScriptInterpreter::cmdRotateTo, // RotateTo
 	&ScriptInterpreter::cmdUnknown, // MacroDestructor
 	&ScriptInterpreter::cmdUnknown, // BlockMacro
 	&ScriptInterpreter::cmdUnknown, // UnBlockMacro
@@ -1233,6 +1233,32 @@ bool ScriptInterpreter::cmdSetDirWalk(const MacroCommand &cmd) {
 	bool invert = toInt(cmd.args[2]);
 
 	_vm->getScene()->getPerson(person)->setDirWalk(invert);
+	return true;
+}
+
+bool ScriptInterpreter::cmdRotateTo(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr)
+		return true;
+
+	const int x = getVarOrLiteral(cmd.args[1]);
+	const int y = getVarOrLiteral(cmd.args[2]);
+
+	if (!_macro->isWaiting()) {
+		if (jack->rotateTo(Common::Point(x, y), _time)) {
+			_macro->setWaiting(true);
+			return false;
+		}
+		return true;
+	}
+
+	if (jack->isTurning())
+		return false;
+
+	_macro->setWaiting(false);
 	return true;
 }
 

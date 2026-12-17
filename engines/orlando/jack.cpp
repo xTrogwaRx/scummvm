@@ -49,16 +49,20 @@ static const int kRotGroupFrames[8][4] = {
 	{ 13, 14, 15, 16 }  // frameID 20: ROTP14,15,16,17
 };
 
-// Original table 0x502db4: number of subframes played for each turn group
-// while Jack is walking (DAT_008fbb2c is set before a turn queue starts).
-static int turnFrameCount(int group) {
-	static const int kCounts[21] = {
+// Original tables 0x502db4 (walking) and 0x502de0 (standing/ROTATETO):
+// number of subframes played for each turn group. Only groups 15/16 differ.
+static int turnFrameCount(int group, bool idle) {
+	static const int kWalking[21] = {
 		4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 8,
 		8, 8, 4, 4, 2, 3, 4, 4, 4, 4
 	};
-	if (group < 0 || group >= ARRAYSIZE(kCounts))
+	static const int kIdle[21] = {
+		4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 8,
+		8, 8, 4, 4, 4, 4, 4, 4, 4, 4
+	};
+	if (group < 0 || group >= ARRAYSIZE(kWalking))
 		return 0;
-	return kCounts[group];
+	return idle ? kIdle[group] : kWalking[group];
 }
 
 // Movement applied when an OBPL/PROPRO/OBPLBF/OBPLFB group finishes
@@ -100,7 +104,7 @@ static void freeFrames(Common::Array<PFrame> &frames) {
 
 } // End of anonymous namespace
 
-Jack::Jack(OrlandoEngine *vm) : Person("JACK"), _vm(vm), _turnEntry(0), _turnCol(0), _turning(false) {
+Jack::Jack(OrlandoEngine *vm) : Person("JACK"), _vm(vm), _turnEntry(0), _turnCol(0), _turning(false), _turnUseIdleCounts(false), _turnResumeWalk(false) {
 }
 
 Jack::~Jack() {
@@ -218,6 +222,8 @@ void Jack::setScene(Scene *scene) {
 	_turnEntries.clear();
 	_turnEntry = 0;
 	_turnCol = 0;
+	_turnUseIdleCounts = false;
+	_turnResumeWalk = false;
 	Person::setScene(scene);
 }
 
@@ -256,6 +262,93 @@ void Jack::getOriginalFacing(int &dir, int &sign) const {
 	}
 }
 
+void Jack::setOriginalFacing(int dir, int sign) {
+	switch (dir) {
+	case 1:
+		_dir = kDirectionW;
+		_flipped = sign < 0;
+		break;
+	case 2:
+		_dir = kDirectionN;
+		_flipped = false;
+		break;
+	case 3:
+		_dir = kDirectionSW;
+		_flipped = sign < 0;
+		break;
+	case 4:
+		_dir = kDirectionNE;
+		_flipped = sign < 0;
+		break;
+	case 0:
+	default:
+		_dir = kDirectionS;
+		_flipped = false;
+		break;
+	}
+}
+
+void Jack::getFacingForPoint(const Common::Point &target, int &dir, int &sign) const {
+	// FUN_00410440(..., param3=1): same atan2(y/0.3, x) and angle sectors
+	// as FUN_00411450 / Person::walkTo.
+	const float kScaleY = 0.3f;
+	const float kDirAngles[] = { 22.0f, 67.0f, 112.0f, 157.0f, 202.0f, 248.0f, 292.0f, 338.0f };
+	float angle = atan2((target.y - _pos.y) / kScaleY, target.x - _pos.x);
+	float angleDeg = Math::rad2deg(angle);
+	if (angleDeg < 0.0f)
+		angleDeg += 360.0f;
+
+	int portDir = kDirectionE; // default sector (338..360 / 0..22)
+	for (int i = 0; i < kDirections - 1; i++) {
+		if (angleDeg >= kDirAngles[i] && angleDeg <= kDirAngles[i + 1]) {
+			portDir = (i + 7) % kDirections;
+			break;
+		}
+	}
+
+	// Resolve intermediate port directions to the loaded Jack sprites exactly
+	// like Person::setDirection (NW=3 -> -5, E=6 -> -2, SE=7 -> -1).
+	static const int kResolved[8] = { 0, 1, 2, -5, 4, 5, -2, -1 };
+	switch (kResolved[portDir]) {
+	case 0:
+		dir = 0;
+		sign = 1;
+		break;
+	case 1:
+		dir = 3;
+		sign = 1;
+		break;
+	case 2:
+		dir = 1;
+		sign = 1;
+		break;
+	case 4:
+		dir = 2;
+		sign = 1;
+		break;
+	case 5:
+		dir = 4;
+		sign = 1;
+		break;
+	case -1:
+		dir = 3;
+		sign = -1;
+		break;
+	case -2:
+		dir = 1;
+		sign = -1;
+		break;
+	case -5:
+		dir = 4;
+		sign = -1;
+		break;
+	default:
+		dir = 0;
+		sign = 1;
+		break;
+	}
+}
+
 void Jack::setTurnQueue(int count, int group0, int flip0, int group1, int flip1,
 		int group2, int flip2, int group3, int flip3) {
 	_turnEntries.clear();
@@ -269,7 +362,7 @@ void Jack::setTurnQueue(int count, int group0, int flip0, int group1, int flip1,
 	}
 }
 
-void Jack::buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1) {
+void Jack::buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1, bool rotateInPlace) {
 	_turnEntries.clear();
 	const int os = oldSign;
 	const int ns = newSign;
@@ -396,8 +489,14 @@ void Jack::buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool
 		else
 			setTurnQueue(4, 13, 1, 14, 1, 15, 1, 16, 1);
 	}
-	if (oldDir == 4 && newDir == 3 && os * ns == 1)
-		setTurnQueue(4, 20, -ns, 13, ns, 14, ns, 15, ns);
+	if (oldDir == 4 && newDir == 3 && os * ns == 1) {
+		// FUN_004108a0 (in-place rotation) starts at group 13 here, while
+		// FUN_00411450 (walking turn) prepends the OBPL group 20.
+		if (rotateInPlace)
+			setTurnQueue(3, 13, ns, 14, ns, 15, ns);
+		else
+			setTurnQueue(4, 20, -ns, 13, ns, 14, ns, 15, ns);
+	}
 	if (oldDir == 3 && newDir == 4 && os * ns == 1)
 		setTurnQueue(4, 16, ns, 17, -ns, 18, -ns, 19, -ns);
 	if (oldDir == 1 && newDir == 4 && os * ns == 1)
@@ -476,7 +575,7 @@ bool Jack::advanceTurn() {
 	}
 
 	const TurnEntry entry = _turnEntries[_turnEntry];
-	const int count = turnFrameCount(entry.group);
+	const int count = turnFrameCount(entry.group, _turnUseIdleCounts);
 	_turnCol++;
 	if (_turnCol < count)
 		return true;
@@ -518,7 +617,7 @@ void Jack::update(uint32 time, Scene *scene) {
 		if (_turning)
 			return;
 
-		if (finishedTurn) {
+		if (finishedTurn && _turnResumeWalk) {
 			// OBPL/PROPRO walking turns move Jack along an arc. The original
 			// b660 calls FUN_00411450 again when the queue finishes, which
 			// recomputes the velocity towards the target from the new position.
@@ -527,6 +626,7 @@ void Jack::update(uint32 time, Scene *scene) {
 			_walk.x = cos(angle) * _walkSpeed;
 			_walk.y = sin(angle) * _walkSpeed * kScaleY;
 		}
+		_turnResumeWalk = false;
 	}
 
 	Person::update(time, scene);
@@ -564,12 +664,64 @@ void Jack::walkTo(const Common::Point &dest, uint32 time, int dir) {
 	_turnEntry = 0;
 	_turnCol = 0;
 	_turnEntries.clear();
+	_turnUseIdleCounts = false;
+	_turnResumeWalk = false;
 	buildTurnQueue(oldDir, oldSign, newDir, newSign, bVar1);
 
 	if (!_turnEntries.empty()) {
 		_turning = true;
+		_turnResumeWalk = true;
 		drawTurnFrame(_vm->getScene());
 	}
+}
+
+bool Jack::rotateTo(const Common::Point &target, uint32 time) {
+	// Original case 0x76 requires DAT_0085cd8a != 0: Jack must already have
+	// been shown/drawn in the scene.
+	if (!_shown)
+		return false;
+
+	int oldDir = 0, oldSign = 1;
+	int newDir = 0, newSign = 1;
+	getOriginalFacing(oldDir, oldSign);
+	getFacingForPoint(target, newDir, newSign);
+
+	const bool wasWalking = isWalking();
+	if (oldDir == newDir && oldSign == newSign) {
+		if (_turning) {
+			_walk = Vector2(0, 0);
+			_turnResumeWalk = false;
+			return true;
+		}
+		if (wasWalking) {
+			// Handler else branch calls FUN_00415090(dir): stop and show the
+			// standing frame in the current direction.
+			stay();
+		}
+		return false;
+	}
+
+	// FUN_00410440 updates the logical facing first; FUN_004108a0 clears the
+	// walking flag and starts an in-place ROTP turn sequence (param5 == 0).
+	_walk = Vector2(0, 0);
+	setOriginalFacing(newDir, newSign);
+
+	_turning = false;
+	_turnEntries.clear();
+	_turnEntry = 0;
+	_turnCol = 0;
+	buildTurnQueue(oldDir, oldSign, newDir, newSign, false, true);
+	if (_turnEntries.empty()) {
+		_turnResumeWalk = false;
+		return false;
+	}
+
+	_turning = true;
+	_turnUseIdleCounts = true;
+	_turnResumeWalk = false;
+	_time = time;
+	drawTurnFrame(_vm->getScene());
+	return true;
 }
 
 void Jack::stay(int dir) {
@@ -577,6 +729,8 @@ void Jack::stay(int dir) {
 	_turnEntries.clear();
 	_turnEntry = 0;
 	_turnCol = 0;
+	_turnUseIdleCounts = false;
+	_turnResumeWalk = false;
 
 	Person::stay(dir);
 	if (dir == kDirectionNone) {

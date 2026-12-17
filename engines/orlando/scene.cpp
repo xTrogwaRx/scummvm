@@ -1948,6 +1948,12 @@ bool Scene::initialize() {
 bool Scene::run() {
 	uint32 time = _vm->getTotalPlayTime();
 
+	// FUN_0042b660 copies the mouse position into the MOUSEX/MOUSEY script
+	// variables (DAT_006c0492 / DAT_006db142) on every main-loop frame.
+	const Common::Point scriptMousePos = _vm->getMouse()->getPosition();
+	_vm->getVariable("MOUSEX") = scriptMousePos.x;
+	_vm->getVariable("MOUSEY") = scriptMousePos.y;
+
 	updatePeriodicMacros(time);
 	updateActiveMacroAt();
 

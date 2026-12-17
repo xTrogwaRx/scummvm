@@ -32,6 +32,7 @@ namespace Common {
 namespace Orlando {
 
 class OrlandoEngine;
+class GraphicsManager;
 
 enum ButtonState {
 	kButtonNormal,	///< Button is inactive
@@ -66,8 +67,20 @@ class Mouse {
 	ButtonState _leftButton, _rightButton;
 	CursorMode _cursor;
 	bool _modeSwitchEnabled;
+	bool _escapePressed;
 	Graphics::Surface *_cursorSurfaces[kCursorModes];
+
+	// Bullet action menu (original POCISK.BM / POCISK2.BM elements).
+	bool _bulletMenuActive;
+	bool _bulletUseGun;
+	Common::Point _bulletMenuPos;
+	bool _bulletHover[kCursorItem];
+	bool _bulletPrevHover[kCursorItem];
+	Graphics::Surface *_bulletBackground[2];
+	Graphics::Surface *_bulletIcons[2][kCursorItem];
+
 	void updateCursor() const;
+	void closeBulletMenu();
 
 public:
 	Mouse(OrlandoEngine *vm);
@@ -108,8 +121,17 @@ public:
 		updateCursor();
 	}
 
-	/** Enables or disables changing cursor modes with the right mouse button. */
+	/** Enables or disables the right-button bullet menu. */
 	void setModeSwitchEnabled(bool enabled) { _modeSwitchEnabled = enabled; }
+	bool isModeSwitchEnabled() const { return _modeSwitchEnabled; }
+
+	/** Resets the bullet menu state and selects the POCISK/POCISK2 asset set. */
+	void resetBulletMenu(bool useGun);
+	/** Updates the right-button bullet menu; returns true if it consumed input. */
+	bool updateBulletMenu(bool allowed, int scrollX);
+	/** Draws the active bullet menu into the current UI buffer. */
+	void drawBulletMenu(GraphicsManager *graphics) const;
+	bool isBulletMenuActive() const { return _bulletMenuActive; }
 
 	Common::String getCursorMacroName(const Common::String &id) const;
 };

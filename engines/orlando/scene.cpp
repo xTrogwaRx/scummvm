@@ -1264,7 +1264,7 @@ void Scene::syncDialogueCursorMode() {
 
 	// Original DIALOG sets DAT_00856f12 (and both DIALOG/TALK set
 	// DAT_008fbb34). While those flags are active, b660 skips the normal
-	// cursor-mode updates and leaves the standard pointer cursor in place.
+	// cursor-mode updates/bullet menu and leaves the standard pointer cursor in place.
 	mouse->setModeSwitchEnabled(!dialogueActive);
 	if (dialogueActive && mouse->getCursor() != kCursorPointer)
 		mouse->setCursor(kCursorPointer);
@@ -1515,6 +1515,7 @@ void Scene::drawUI() {
 		}
 	}
 
+	_vm->getMouse()->drawBulletMenu(graphics);
 	graphics->endUI();
 }
 
@@ -1970,13 +1971,23 @@ bool Scene::run() {
 			locked = true;
 	}
 	syncDialogueCursorMode();
+
+	// Original b660 case 0x76 region gates the bullet menu on an active
+	// scene, no active faces/dialogue/film and a held right button. The
+	// original right-click only opens the bullet menu; it never cycles modes.
+	const bool bulletAllowed = _vm->getJack() != nullptr && !locked && _activeFilm == nullptr &&
+		_faceLeft == nullptr && _faceRight == nullptr;
+	const bool bulletConsumed = _vm->getMouse()->updateBulletMenu(bulletAllowed, _scrollX);
 	_vm->getMouse()->setVisible(_activeDialog != nullptr || !locked);
 
 	// Handle player input
 	if (_vm->getJack()) {
 		_vm->getJack()->update(time, this);
 
-		if (_activeFilm != nullptr && _vm->getMouse()->getLeftButton() == kButtonReleased) {
+		if (bulletConsumed) {
+			// The bullet menu consumed this frame's mouse input; do not let
+			// the same left click activate scene elements or walk areas.
+		} else if (_activeFilm != nullptr && _vm->getMouse()->getLeftButton() == kButtonReleased) {
 			_activeFilm->stop();
 			_activeFilm = nullptr;
 		} else if (_activeDialog == nullptr && _talkVisible && _talkDialog != nullptr &&

@@ -80,7 +80,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdRunFilmP,
 	&ScriptInterpreter::cmdUnknown, // Extra
 	&ScriptInterpreter::cmdUnknown, // MoveAR: unused
-	&ScriptInterpreter::cmdUnknown, // SetFrame
+	&ScriptInterpreter::cmdSetFrame,
 	&ScriptInterpreter::cmdUnknown, // NoHave
 	&ScriptInterpreter::cmdHideE,
 	&ScriptInterpreter::cmdShowE,
@@ -1123,6 +1123,19 @@ bool ScriptInterpreter::cmdSetDirWalk(const MacroCommand &cmd) {
 	bool invert = toInt(cmd.args[2]);
 
 	_vm->getScene()->getPerson(person)->setDirWalk(invert);
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetFrame(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+
+	Person *person = _vm->getScene()->getPerson(cmd.args[1]);
+	if (person != nullptr) {
+		int frame = getVarOrLiteral(cmd.args[2]);
+		int mode = getVarOrLiteral(cmd.args[3]);
+		person->setFrame(frame, mode);
+	}
 	return true;
 }
 

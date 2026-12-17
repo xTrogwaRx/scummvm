@@ -35,7 +35,7 @@
 
 namespace Orlando {
 
-Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _window(nullptr), _ins(nullptr), _flipped(false), _dir(kDirectionS), _time(0), _delay(0),
+Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _window(nullptr), _ins(nullptr), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
 	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true) {
 }
 
@@ -104,6 +104,36 @@ void Person::setData(uint32 delay, float scale, int perspective, int walk) {
 	_scalePersp = scale;
 	_perspYMax = perspective;
 	_walkSpeed = walk;
+}
+
+void Person::setFrame(int frame, int mode) {
+	// Original SETFRAME (case 0x26 in FUN_0041a2c0, command 0x27):
+	//   mode 0: store the requested frame directly;
+	//   mode 2: use the mirrored frame (frame + 6) % 12 unless the
+	//           person's current facing sign is +1;
+	//   mode 4: same test against the facing sign saved by the previous
+	//           WalkTo; for Jack the saved sign is also decremented first.
+	if (mode != 0 && mode != 2 && mode != 4)
+		return;
+
+	if (mode == 0) {
+		_curFrame = frame;
+		return;
+	}
+
+	const int mirroredFrame = (frame + 6) % 12;
+	const int frameToUse = (_flipped ? -1 : 1) == 1 ? frame : mirroredFrame;
+	if (mode == 2) {
+		_curFrame = frameToUse;
+		return;
+	}
+
+	if (_id == "JACK") {
+		_prevFacing--;
+		_curFrame = (_prevFacing == 0) ? mirroredFrame : frame;
+	} else {
+		_curFrame = (_prevFacing == 1) ? frame : mirroredFrame;
+	}
 }
 
 void Person::update(uint32 time, Scene *scene) {
@@ -218,7 +248,9 @@ void Person::walkTo(const Common::Point &dest, uint32 time, int dir) {
 
 	_dest = dest;
 	_time = time;
-	_curFrame = 0;
+	// Original WalkTo saves the current facing sign (DAT_008763c4 /
+	// DAT_0050378c) and does not reset the frame selected by SETFRAME.
+	_prevFacing = _flipped ? -1 : 1;
 	_ins = nullptr;
 
 	float angle = atan2((_dest.y - _pos.y) / kScaleY, _dest.x - _pos.x);

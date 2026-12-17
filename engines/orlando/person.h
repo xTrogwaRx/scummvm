@@ -82,6 +82,7 @@ protected:
 	Window *_window;
 	Insertion *_ins;
 	bool _flipped;
+	int _prevFacing;
 	FacingDirection _dir;
 	uint32 _time, _delay;
 	uint32 _shadowSequence;
@@ -120,6 +121,8 @@ public:
 	uint32 getDelay() const { return _delay; }
 	uint32 getShadowSequence() const { return _shadowSequence; }
 	void setDirWalk(bool invert) { _dirWalk = (invert) ? -1 : 1; }
+	/** Implements the SETFRAME script command for walk-frame selection. */
+	void setFrame(int frame, int mode);
 
 	bool load(TextParser &parser, Scene *scene);
 	void setData(uint32 delay, float scale, int perspective, int walk);

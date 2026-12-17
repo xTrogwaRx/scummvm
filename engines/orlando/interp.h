@@ -401,6 +401,13 @@ class ScriptInterpreter {
 	 */
 	bool cmdSetDirWalk(const MacroCommand &cmd);
 	/**
+	 * SETFRAME <person> <frame> <mode>
+	 * Selects the current walk frame. Mode 0 stores it directly; modes 2/4
+	 * mirror it with (frame + 6) % 12 depending on the current/previous
+	 * facing sign, matching FUN_0041a2c0 case 0x26.
+	 */
+	bool cmdSetFrame(const MacroCommand &cmd);
+	/**
 	 * DONOTHING <time>
 	 * Pauses this macro for <time> main-loop frames (~10 ms each).
 	 */

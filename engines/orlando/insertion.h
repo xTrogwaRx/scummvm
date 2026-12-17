@@ -54,7 +54,8 @@ public:
 
 	bool load(TextParser &parser, Scene *scene);
 	void init(bool play, bool flip, uint32 time, Person *person);
-	void nextFrame(uint32 time, Person *person);
+	/** Advances the insertion; returns true when a new frame was drawn. */
+	bool nextFrame(uint32 time, Person *person);
 	bool getShadowAnchorOffset(Common::Point &offset) const;
 };
 

@@ -100,7 +100,7 @@ bool Insertion::getShadowAnchorOffset(Common::Point &offset) const {
 	return true;
 }
 
-void Insertion::nextFrame(uint32 time, Person *person) {
+bool Insertion::nextFrame(uint32 time, Person *person) {
 	const int kMaxCatchUpSteps = 3;
 	// FUN_0042b660 resets the insertion frame timer from the person's
 	// SETPERSONDATA animSpeed value (DAT_008ace48, or DAT_00503794 for JACK).
@@ -108,6 +108,7 @@ void Insertion::nextFrame(uint32 time, Person *person) {
 	// command handler. A zero delay advances once per main-loop iteration.
 	const uint32 delay = person->getDelay() ? person->getDelay() : kMainLoopTickMs;
 	int steps = 0;
+	bool drew = false;
 
 	while (_playing && time >= _time + delay && steps < kMaxCatchUpSteps) {
 		_time += delay;
@@ -118,11 +119,14 @@ void Insertion::nextFrame(uint32 time, Person *person) {
 			break;
 		}
 		person->draw(_frames[_curFrame], _flipped);
+		drew = true;
 		steps++;
 	}
 
 	if (_playing && time >= _time + delay)
 		_time = (time > delay) ? time - delay : 0;
+
+	return drew;
 }
 
 } // End of namespace Orlando

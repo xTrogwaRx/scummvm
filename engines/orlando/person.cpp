@@ -158,6 +158,9 @@ void Person::update(uint32 time, Scene *scene) {
 		const bool arrived = ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5;
 		setPosition(_pos + _walk * _scaleDraw);
 		draw(_framesWalk[_dir][_curFrame], _flipped);
+		// The original draws the new frame first and then runs the overlap
+		// based priority check on the freshly drawn rectangle.
+		scene->zSort(this);
 		if (arrived)
 			stay();
 		steps++;
@@ -170,18 +173,11 @@ void Person::update(uint32 time, Scene *scene) {
 		_time = (time > delay) ? time - delay : 0;
 
 	if (_ins != nullptr) {
-		_ins->nextFrame(time, this);
+		// The insertion loop in FUN_0042b660 also runs the priority check
+		// after drawing each new insertion frame.
+		if (_ins->nextFrame(time, this))
+			scene->zSort(this);
 	}
-
-	// FUN_0042b660 runs its priority check only for persons that are actually
-	// processed. In this port uninitialised PCS windows still exist at (0,0)
-	// before their first draw; sorting those would undo the scripted POverE /
-	// SetChkPrior setup (SC001 POL2 vs LAMPA.001). Once a person has appeared,
-	// keep sorting it so a stationary officer with priority enabled is also
-	// re-sorted when a moving, priority-disabled character passes behind him
-	// (SC001 JBKA vs POL2).
-	if (_shown)
-		scene->zSort(this);
 }
 
 void Person::redraw() {

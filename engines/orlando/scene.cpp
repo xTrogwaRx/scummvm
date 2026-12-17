@@ -1714,6 +1714,86 @@ void Scene::zSort(Person *person) {
 		return;
 	const bool currentIsJack = (person == jack);
 
+	// FUN_0042b660 does not compare against every scene object. The original
+	// collects the objects whose drawn rectangles overlap the current frame
+	// (FUN_004751c0, called from the render registration in FUN_00477bf0) and
+	// sorts only against that list. This is essential for SC001: PET.001 is
+	// far below POL2/JBKA at the end of the scene and must not be compared
+	// against them, otherwise moving POL2 under PET also shifts it under JBKA.
+	const Common::Rect currentRect = person->getLastDrawRect();
+	if (currentRect.isEmpty())
+		return;
+
+	int currentIndex = -1;
+	for (uint32 i = 0; i < _windows.size(); i++) {
+		if (_windows[i] == currentWindow) {
+			currentIndex = (int)i;
+			break;
+		}
+	}
+	if (currentIndex < 0)
+		return;
+
+	struct SortTarget {
+		Person *person;
+		Element *element;
+	};
+	Common::Array<SortTarget> targets;
+
+	auto overlaps = [](const Common::Rect &a, const Common::Rect &b) {
+		// FUN_004751c0 uses strict rectangle intersection tests.
+		return a.left < b.right && b.left < a.right &&
+			a.top < b.bottom && b.top < a.bottom;
+	};
+
+	auto collectWindow = [&](Window *window) {
+		if (window == nullptr || window == currentWindow || !window->isVisible())
+			return;
+
+		Person *ownerPerson = nullptr;
+		Element *ownerElement = nullptr;
+		if (jack != nullptr && jack->getWindow() == window) {
+			ownerPerson = jack;
+		} else {
+			for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
+				if (i->_value->getWindow() == window) {
+					ownerPerson = i->_value;
+					break;
+				}
+			}
+			if (ownerPerson == nullptr) {
+				for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+					if (i->_value->getWindow() == window) {
+						ownerElement = i->_value;
+						break;
+					}
+				}
+			}
+		}
+		if (ownerPerson == nullptr && ownerElement == nullptr)
+			return;
+
+		Common::Rect otherRect = ownerPerson != nullptr
+			? ownerPerson->getLastDrawRect()
+			: window->getLastDrawRect();
+		if (otherRect.isEmpty() && ownerPerson != nullptr)
+			otherRect = window->getLastDrawRect();
+		if (otherRect.isEmpty() || !overlaps(currentRect, otherRect))
+			return;
+
+		SortTarget target;
+		target.person = ownerPerson;
+		target.element = ownerElement;
+		targets.push_back(target);
+	};
+
+	// FUN_004751c0 appends overlapping objects below the current draw-order
+	// index first, then the ones above it, both in ascending order.
+	for (int i = 0; i < currentIndex; i++)
+		collectWindow(_windows[i]);
+	for (uint32 i = (uint32)currentIndex + 1; i < _windows.size(); i++)
+		collectWindow(_windows[i]);
+
 	auto moveCurrentUnder = [&](Window *otherWindow) {
 		const uint32 currentOrder = currentWindow->getOrder();
 		const uint32 otherOrder = otherWindow->getOrder();
@@ -1773,26 +1853,12 @@ void Scene::zSort(Person *person) {
 		}
 	};
 
-	if (currentIsJack) {
-		for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
-			sortAgainstPerson(i->_value);
-	} else {
-		if (jack != nullptr && jack != person) {
-			Window *jackWindow = jack->getWindow();
-			if (jackWindow != nullptr && jackWindow->isVisible()) {
-				const float currentY = person->getPosition().y;
-				const float jackY = jack->getPosition().y;
-				if (currentY < jackY)
-					moveCurrentUnder(jackWindow);
-				else if (currentY > jackY)
-					moveCurrentOver(jackWindow);
-			}
-		}
-		for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
-			sortAgainstPerson(i->_value);
+	for (Common::Array<SortTarget>::const_iterator i = targets.begin(); i != targets.end(); ++i) {
+		if (i->person != nullptr)
+			sortAgainstPerson(i->person);
+		else
+			sortAgainstElement(i->element);
 	}
-	for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i)
-		sortAgainstElement(i->_value);
 }
 
 bool Scene::initialize() {

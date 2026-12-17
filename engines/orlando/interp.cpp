@@ -134,7 +134,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdIff,
 	&ScriptInterpreter::cmdUnknown, // AutoIncRange
 	&ScriptInterpreter::cmdLock,
-	&ScriptInterpreter::cmdUnknown, // HideFaceAt
+	&ScriptInterpreter::cmdHideFaceAt,
 	&ScriptInterpreter::cmdUnknown, // Include: unused
 	&ScriptInterpreter::cmdUnknown, // LookTo
 	&ScriptInterpreter::cmdGetPersonX,
@@ -635,6 +635,14 @@ bool ScriptInterpreter::cmdHideFace(const MacroCommand &cmd) {
 		return true;
 
 	_vm->getScene()->hideFace(cmd.args[1].firstChar());
+	return true;
+}
+
+bool ScriptInterpreter::cmdHideFaceAt(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+
+	_vm->getScene()->hideFaceAt(cmd.args[1].firstChar());
 	return true;
 }
 

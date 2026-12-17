@@ -209,6 +209,11 @@ class ScriptInterpreter {
 	 */
 	bool cmdHideFace(const MacroCommand &cmd);
 	/**
+	 * HIDEFACEAT <L|R>
+	 * Hides the face after the current talk cursor finishes.
+	 */
+	bool cmdHideFaceAt(const MacroCommand &cmd);
+	/**
 	 * LET <var> <value>
 	 * Assigns <value> to <var>.
 	 */

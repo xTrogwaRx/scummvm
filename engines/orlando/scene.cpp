@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -1058,6 +1058,23 @@ void Scene::hideFace(char side) {
 	}
 }
 
+void Scene::hideFaceAt(char side) {
+	// Original HIDEFACEAT (case 0x5e) only stores the requested side in
+	// DAT_007cd058 and sets DAT_00750a90; FUN_00413dc0 applies the hide later.
+	_pendingHideFaceSide = side;
+	_pendingHideFace = true;
+}
+
+void Scene::updatePendingFaceHide() {
+	// FUN_00413dc0 processes the pending HIDEFACEAT only while DAT_008a69b9
+	// is clear, i.e. after the TALK/DIALOG cursor scheduler has finished.
+	// The original treats anything other than 'L' as the right side.
+	if (_pendingHideFace && !_talkActive) {
+		_pendingHideFace = false;
+		hideFace(_pendingHideFaceSide == 'L' ? 'L' : 'R');
+	}
+}
+
 bool Scene::playFilm(const Common::String &id, const Common::Point &pos, int mode) {
 	Film *film = getFilm(id);
 	if (film == nullptr) {
@@ -1831,6 +1848,7 @@ bool Scene::run() {
 			_talkEndTime = 0;
 		}
 	}
+	updatePendingFaceHide();
 
 	// Draw scene windows. Person/insertion PBM frames are brightness-scaled
 	// into their own windows by Person::draw; the raw background, elements,

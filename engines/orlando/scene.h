@@ -108,6 +108,8 @@ protected:
 	Graphics::TextAlign _talkAlign;
 	bool _talkBottom;
 	bool _talkVisible;
+	bool _pendingHideFace;
+	char _pendingHideFaceSide;
 
 	static const int kEffectChannelCount = 21;
 	struct EffectChannel {
@@ -205,6 +207,8 @@ protected:
 
 	/** Keeps dialogues on the standard cursor and blocks right-click mode changes. */
 	void syncDialogueCursorMode();
+	/** Applies HIDEFACEAT once the active talk cursor has finished. */
+	void updatePendingFaceHide();
 	/** Draws dialog faces and the current talk text. */
 	void drawUI();
 	/** Returns enabled dialog option indices in the original display order. */
@@ -253,6 +257,7 @@ public:
 	Face *getFace(const Common::String &id) { return _faces.getValOrDefault(id, nullptr); }
 	void showFace(const Common::String &id, char side, bool mirrored = true);
 	void hideFace(char side);
+	void hideFaceAt(char side);
 	void showDialog(Dialog *dialog, const Common::String &speaker = Common::String());
 	void hideDialog();
 	bool isDialogActive() const { return _activeDialog != nullptr; }

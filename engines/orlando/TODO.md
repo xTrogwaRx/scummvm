@@ -49,7 +49,7 @@ HEAD на момент обновления: `47cc903fa79`
 - `EFFECT` — логические каналы `1..20` и канал `0` работают, но оригинальный пул из четырёх каналов с резервированием `DAT_00728174` не воспроизведён.
 - `MOVEP` / `SETPOSITION` / `MOVEE` / `SETPOSITIONE` — простая установка/сдвиг позиций; перспектива и камера/скролл полностью не воспроизведены.
 - `STAY` — направления и `STAYDEF` работают, но обработка суффикса `*` и полное сопоставление направлений не сверены (в коде стоит `TODO: What does this do`).
-- `SETSHADOW` / `SHADOWBY` / `MIN SHADOW` / `MAXSHADOW` / `PUTSHADOW` / `SHOWSHADOW` / `SHIFTSHADOWP` / `HIDESHADOW` / `SHADOWSTATUS` / `SHADOWONE` / `ANIMASHADOW` — формулы, якоря, палитровые банки и большинство режимов перенесены; не закрыты полный z-порядок теней, отдельный второй слот `JACK 1`, обновление `ANIMASHADOW` с частотой сцены ~10 Гц.
+- `SETSHADOW` / `SHADOWBY` / `MIN SHADOW` / `MAXSHADOW` / `PUTSHADOW` / `SHOWSHADOW` / `SHIFTSHADOWP` / `HIDESHADOW` / `SHADOWSTATUS` / `SHADOWONE` / `ANIMASHADOW` / `SETSPECSHADOW` — формулы, якоря, палитровые банки и большинство режимов перенесены; `SETSPECSHADOW` подменяет маску тени на PBM-элемент. Не закрыты полный z-порядок теней, отдельный второй слот `JACK 1`, обновление `ANIMASHADOW` с частотой сцены ~10 Гц.
 - `MOVEP`/`SETPOSITION`/`STAY` уже отмечены как упрощённые; для остальных простых команд выше подразумевается только отсутствие известных расхождений, а не проверка всех веток.
 
 ### Сделано по додумке / эвристике
@@ -71,7 +71,6 @@ HEAD на момент обновления: `47cc903fa79`
 
 **Явные заглушки среди известных обработчиков:**
 
-- `SETSPECSHADOW` — реализован: оригинальный case `0x99` назначает объекту кастомную маску тени из PBM-элемента (`CIENKOB.PBM`, `MLEZY.PBM`, `CIEN.PBM`), которая подменяет `CIEN1.BM` для обычной и `SHOWSHADOW`-тени объекта.
 - `SETPOSITIONEV` — привязан к `cmdSetPositionE` с `TODO` (отдельной реализации нет).
 - `MOVEEP` — привязан к `cmdMoveE` с `TODO` (отдельной реализации нет).
 - `MACRODESTRUCTOR` — `cmdUnknown`; из-за него не работают отложенные цепочки `OUTREC`/`OUTPIJAK` в `SC034`/`SC044` и часть `STOPANIMANEG`/`WAITWHILEANIMA`.

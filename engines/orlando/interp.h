@@ -169,6 +169,11 @@ class ScriptInterpreter {
 	 */
 	bool cmdActiveMacro(const MacroCommand &cmd);
 	/**
+	 * ACTIVEMACROAT <macro> <delay>
+	 * Activates <macro> after <delay> main-loop iterations.
+	 */
+	bool cmdActiveMacroAt(const MacroCommand &cmd);
+	/**
 	 * ACTIVEMACROANIMA <macro> <animation> <record> <frame>
 	 * Activates <macro> when <animation> reaches <frame> on <record>.
 	 */

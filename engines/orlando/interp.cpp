@@ -110,7 +110,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdWalkEffect,
 	&ScriptInterpreter::cmdUnknown, // HaveGun
 	&ScriptInterpreter::cmdUnknown, // NoHaveGun
-	&ScriptInterpreter::cmdActiveMacro, // TODO: ActiveMacroAt
+	&ScriptInterpreter::cmdActiveMacroAt,
 	&ScriptInterpreter::cmdUnknown, // HaveTool
 	&ScriptInterpreter::cmdUnknown, // NoHaveTool
 	&ScriptInterpreter::cmdInc,
@@ -589,6 +589,14 @@ bool ScriptInterpreter::cmdActiveMacro(const MacroCommand &cmd) {
 	Common::String id = cmd.args[1];
 
 	_vm->getScene()->activateMacro(id);
+	return true;
+}
+
+bool ScriptInterpreter::cmdActiveMacroAt(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+
+	_vm->getScene()->scheduleMacroAt(cmd.args[1], toInt(cmd.args[2]));
 	return true;
 }
 

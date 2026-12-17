@@ -57,7 +57,7 @@ inline void deleteAll(Common::HashMap<K, V*> &container) {
 }
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -992,6 +992,28 @@ void Scene::activateMacro(const Common::String &id) {
 	macro->setActive(true);
 }
 
+void Scene::scheduleMacroAt(const Common::String &id, int delay) {
+	// Original ACTIVEMACROAT (FUN_0041a2c0 case 0x44) keeps one pending
+	// delayed activation: DAT_00894886=1, DAT_006da264=0, delay in
+	// DAT_008fba00 and the macro name in DAT_007280cc.
+	_activeMacroAtMacroId = id;
+	_activeMacroAtDelay = delay;
+	_activeMacroAtCounter = 0;
+	_activeMacroAtPending = true;
+}
+
+void Scene::updateActiveMacroAt() {
+	// b660 increments DAT_006da264 once per main-loop pass and activates the
+	// stored macro when the counter equals DAT_008fba00.
+	if (!_activeMacroAtPending)
+		return;
+	_activeMacroAtCounter++;
+	if (_activeMacroAtCounter == _activeMacroAtDelay) {
+		activateMacro(_activeMacroAtMacroId);
+		_activeMacroAtPending = false;
+	}
+}
+
 void Scene::addAnimationMacroTrigger(const Common::String &macroId, const Common::String &animationId, int record, int frame) {
 	// Original ACTIVEMACROANIMA (FUN_0041a2c0 case 0x72) stores one entry in
 	// DAT_006e00a0[animation * 300 + frame] with its record in DAT_007a33c8
@@ -1734,6 +1756,7 @@ bool Scene::run() {
 	uint32 time = _vm->getTotalPlayTime();
 
 	updatePeriodicMacros(time);
+	updateActiveMacroAt();
 
 	// b660 increments DAT_00524e66/DAT_00524e6c once per main-loop frame,
 	// before its portrait blink branches run.

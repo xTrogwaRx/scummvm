@@ -199,7 +199,12 @@ protected:
 	int _periodicTimer;
 	uint32 _periodicLastTime;
 	uint32 _periodicAccumulator;
+	bool _activeMacroAtPending;
+	int _activeMacroAtCounter;
+	int _activeMacroAtDelay;
+	Common::String _activeMacroAtMacroId;
 	void updatePeriodicMacros(uint32 time);
+	void updateActiveMacroAt();
 
 	void startEffect(const Common::String &sound, int channel, int volume);
 	void stopEffectChannel(int channel);
@@ -258,6 +263,8 @@ protected:
 public:
 	/** Activates a macro from the beginning if it exists. */
 	void activateMacro(const Common::String &id);
+	/** Schedules a macro activation after the given number of main-loop iterations. */
+	void scheduleMacroAt(const Common::String &id, int delay);
 	/** Registers an ACTIVEMACROANIMA trigger for an animation record/frame. */
 	void addAnimationMacroTrigger(const Common::String &macroId, const Common::String &animationId, int record, int frame);
 	/** Activates macros registered for the current animation record/frame. */

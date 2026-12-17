@@ -35,34 +35,49 @@ namespace Orlando {
 
 class TextParser;
 class Scene;
+class GraphicsManager;
 
 /**
  * Represents a stand-alone animation.
  */
-class GraphicsManager;
-
 class Film {
 	struct Effect {
 		int frame;
 		Common::String sound;
 		int channel;
-		int left;
-		int right;
+		int volume;
+
+		Effect() : frame(0), channel(0), volume(0) {}
 	};
 
 	Common::String _id;
 	Common::Array<Graphics::Surface*> _frames;
+	// Per-frame crop offsets for FCM sections whose delay is negative
+	// (original DAT_008a69b8 / DAT_00875a28 / DAT_00875f10).
+	Common::Array<Common::Point> _frameOffsets;
 	Common::Array<Effect> _effects;
+	// CM*.BIN row corner widths used to clear the rounded corners in the
+	// negative-delay/masked FCM path.
+	Common::Array<uint16> _cornerWidths;
 	Graphics::Surface *_mask;
 	Scene *_scene;
 	uint _effectCursor;
-	int _delay;
+	int _delayMs;
+	int _postDelayMs;
 	int _frame;
 	uint32 _frameTime;
+	bool _holdingLastFrame;
+	uint32 _holdEndTime;
 	Common::Point _pos;
-	bool _verticalFlip;
+	int _displayWidth;
+	int _displayHeight;
+	bool _hasFrameOffsets;
+	bool _horizontalFlip;
 	bool _playing;
 	int _mode;
+
+	void playEffect(const Effect &effect);
+	void playEffectsThrough(int frame);
 
 public:
 	Film(const Common::String &id);

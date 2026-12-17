@@ -97,6 +97,8 @@ public:
 	void updateScreen();
 	/** Applies a darkening mask (IM*.PBM) to the scene buffer. */
 	void drawFilmMask(const Graphics::Surface &mask, const Common::Point &pos);
+	/** Applies the original 4 px film bevel shading (FUN_00465950) to a screen rect. */
+	void drawFilmBevel(const Common::Rect &rect, int bevel = 4);
 	/**
 	 * Draws a scaled sprite shadow mask. Non-zero mask pixels remap the
 	 * destination through the selected shadow palette bank.

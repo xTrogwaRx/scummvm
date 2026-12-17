@@ -237,6 +237,62 @@ void GraphicsManager::drawFilmMask(const Graphics::Surface &mask, const Common::
 	}
 }
 
+static uint16 filmBevelShade(uint16 color, int level) {
+	// FUN_0046d590 / FUN_0046d650 use precomputed 33-level RGB555 tables.
+	// For the film bevel levels 6, 10 and 13 they are exactly
+	// (value * (32 - level) + 15) >> 5, except that the red table has a
+	// minimum of 1.
+	const int factor = 32 - level;
+	int r = (((color >> 11) & 0x1f) * factor + 15) >> 5;
+	int g = (((color >> 5) & 0x3f) * factor + 15) >> 5;
+	int b = ((color & 0x1f) * factor + 15) >> 5;
+	if (r < 1)
+		r = 1;
+	return (uint16)((r << 11) | (g << 5) | b);
+}
+
+void GraphicsManager::drawFilmBevel(const Common::Rect &rect, int bevel) {
+	if (_screenBuffer == nullptr)
+		return;
+
+	// FUN_00465950(w, h, 4, surface): the loop is inclusive (e = 0..4).
+	// The fifth ring lies under the film frame, leaving a visible 4 px
+	// border around it. Top/left use shade 6, bottom/right shade 13 and
+	// the top-right / bottom-left corners shade 10.
+	const int boxWidth = rect.width();
+	const int boxHeight = rect.height();
+	if (boxWidth <= 0 || boxHeight <= 0)
+		return;
+
+	const int screenWidth = _screenBuffer->w;
+	const int screenHeight = _screenBuffer->h;
+	const int screenPitch = _screenBuffer->pitch / 2;
+	uint16 *screen = (uint16 *)_screenBuffer->getPixels();
+
+	auto shadePixel = [&](int x, int y, int level) {
+		const int sx = rect.left + x;
+		const int sy = rect.top + y;
+		if (sx < 0 || sx >= screenWidth || sy < 0 || sy >= screenHeight)
+			return;
+		uint16 &pixel = screen[sy * screenPitch + sx];
+		pixel = filmBevelShade(pixel, level);
+	};
+
+	for (int e = 0; e <= bevel; e++) {
+		shadePixel(boxWidth - e - 1, e, 10);
+		shadePixel(e, boxHeight - e - 1, 10);
+
+		for (int x = e; x <= boxWidth - e - 2; x++)
+			shadePixel(x, e, 6);
+		for (int y = e + 1; y <= boxHeight - e - 2; y++)
+			shadePixel(boxWidth - e - 1, y, 13);
+		for (int x = e + 1; x <= boxWidth - e - 1; x++)
+			shadePixel(x, boxHeight - e - 1, 13);
+		for (int y = e + 1; y <= boxHeight - e - 2; y++)
+			shadePixel(e, y, 6);
+	}
+}
+
 void GraphicsManager::updateScreen() {
 	OSystem *system = _vm->_system;
 

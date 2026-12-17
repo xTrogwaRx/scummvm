@@ -159,6 +159,13 @@ class ScriptInterpreter {
 	 */
 	bool cmdTalk(const MacroCommand &cmd);
 	/**
+	 * TALKRANDOM <person> <dialog-base> <unused/voice> <+|->:
+	 * Picks a random option from an R-group dialog (DCN `R <id>`) using the
+	 * original FUN_00487180 RNG range formula, stores the index in `RAND`,
+	 * and displays it with TALK timing/mouth cursor (factor DAT_00502b74).
+	 */
+	bool cmdTalkRandom(const MacroCommand &cmd);
+	/**
 	 * DIALOG <person> <dialog>
 	 * Shows a list of <dialog> options to choose from and <person> speaks the answer.
 	 */

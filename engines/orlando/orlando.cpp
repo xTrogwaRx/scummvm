@@ -48,7 +48,7 @@ namespace Orlando {
 
 OrlandoEngine::OrlandoEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
 	_graphics(new GraphicsManager(this)), _resources(new ResourceManager(this)), _sound(new SoundManager(this)), _interp(new ScriptInterpreter(this)),
-	_mouse(new Mouse(this)), _scene(nullptr), _newScene(nullptr), _jack(nullptr), _blinkFrameCounter(0), _gameDescription(gameDesc) {
+	_mouse(new Mouse(this)), _scene(nullptr), _newScene(nullptr), _jack(nullptr), _blinkFrameCounter(0), _randState(syst->getMillis()), _gameDescription(gameDesc) {
 
 	// Search in subfolders
 	const Common::FSNode gameDataDir(Common::Path(ConfMan.get("path")));
@@ -57,6 +57,11 @@ OrlandoEngine::OrlandoEngine(OSystem *syst, const ADGameDescription *gameDesc) :
 	SearchMan.addSubDirectoryMatching(gameDataDir, "MUSIC");
 	SearchMan.addSubDirectoryMatching(gameDataDir, "MOVIES");
 	SearchMan.addSubDirectoryMatching(gameDataDir, "RESOURCE");
+}
+
+uint32 OrlandoEngine::getRandom15() {
+	_randState = _randState * 0x343fdU + 0x269ec3U;
+	return (_randState >> 16) & 0x7fffU;
 }
 
 int OrlandoEngine::getWalkSpeed() const {

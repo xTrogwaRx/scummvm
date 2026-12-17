@@ -75,7 +75,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdPOverE,
 	&ScriptInterpreter::cmdEffect,
 	&ScriptInterpreter::cmdEffectVolume,
-	&ScriptInterpreter::cmdUnknown, // TalkRandom
+	&ScriptInterpreter::cmdTalkRandom, // TalkRandom
 	&ScriptInterpreter::cmdUnknown, // Take
 	&ScriptInterpreter::cmdRunFilmP,
 	&ScriptInterpreter::cmdUnknown, // Extra
@@ -549,6 +549,67 @@ bool ScriptInterpreter::cmdTalk(const MacroCommand &cmd) {
 			return true;
 		}
 	}
+}
+
+bool ScriptInterpreter::cmdTalkRandom(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+
+	const Common::String person = cmd.args[1];
+	const int base = toInt(cmd.args[2]);
+	const bool wait = waitUntilComplete(cmd);
+
+	Dialog *dialog = _vm->getScene()->getDialog(base);
+	if (dialog == nullptr) {
+		warning("ScriptInterpreter: Dialog %d not found", base);
+		return true;
+	}
+
+	if (!_macro->isWaiting()) {
+		const int count = dialog->getOptionCount();
+		if (count <= 0) {
+			warning("ScriptInterpreter: TALKRANDOM dialog %d has no entries", base);
+			_macro->setWaiting(false);
+			return true;
+		}
+
+		// Original FUN_0041a2c0 case 0x20:
+		//   local_8 = 0x7fff / count;
+		//   local_6 = FUN_00487180() / local_8;
+		//   (&DAT_008a79e8)[RAND] = local_6;
+		int index = 0;
+		if (count > 1) {
+			const uint32 divisor = 0x7fffU / (uint32)count;
+			const uint32 value = _vm->getRandom15();
+			if (divisor != 0)
+				index = (int)(value / divisor);
+			if (index >= count)
+				index = count - 1;
+		}
+		_vm->getVariable("RAND") = index;
+
+		_vm->getScene()->cancelTalk();
+		dialog->talkOption(_vm, index);
+		const DialogOption &option = dialog->getOption(index);
+		const int width = option.width > 0 ? option.width : 300;
+		// TALKRANDOM uses DAT_00502b74 (0.013) as cursor factor.
+		_vm->getScene()->showTalkPhrase(option.text, width, person,
+			dialog->getSpeechDuration(), 0.013f);
+		_vm->getScene()->setTalkDialog(dialog);
+		_macro->setWaiting(wait);
+		return !wait;
+	}
+
+	if (_vm->getMouse()->getLeftButton() == kButtonReleased)
+		_vm->getScene()->cancelTalk();
+
+	if (_vm->getScene()->isTalkActive())
+		return false;
+
+	dialog->skip(_vm);
+	_vm->getScene()->clearTalkText();
+	_macro->setWaiting(false);
+	return true;
 }
 
 bool ScriptInterpreter::cmdDialog(const MacroCommand &cmd) {

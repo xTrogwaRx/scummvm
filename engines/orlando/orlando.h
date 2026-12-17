@@ -53,6 +53,7 @@ class OrlandoEngine : public Engine {
 	Common::HashMap<Common::String, int> _vars;
 	Jack *_jack;
 	uint32 _blinkFrameCounter;
+	uint32 _randState;
 
 	void debugScenes();
 public:
@@ -73,6 +74,8 @@ public:
 	Jack *getJack() { return _jack; }
 	uint32 getBlinkFrameCounter() const { return _blinkFrameCounter; }
 	void advanceBlinkFrameCounter() { _blinkFrameCounter++; }
+	/** Original FUN_00487180 MSVC rand() helper (0..32767). */
+	uint32 getRandom15();
 	int getWalkSpeed() const;
 
 	// Detection related functions

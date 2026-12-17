@@ -34,7 +34,7 @@
 
 namespace Orlando {
 
-Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer) {
+Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer), _modeSwitchEnabled(true) {
 }
 
 Mouse::~Mouse() {
@@ -115,7 +115,8 @@ void Mouse::onEvent(const Common::Event &event) {
 		_leftButton = kButtonReleased;
 		break;
 	case Common::EVENT_RBUTTONDOWN:
-		setCursor((CursorMode)((_cursor + 1) % kCursorModes));
+		if (_modeSwitchEnabled)
+			setCursor((CursorMode)((_cursor + 1) % kCursorModes));
 		_rightButton = kButtonPressed;
 		break;
 	case Common::EVENT_RBUTTONUP:

@@ -1075,6 +1075,19 @@ bool Scene::isFilmActive() const {
 	return _activeFilm != nullptr && _activeFilm->isPlaying();
 }
 
+void Scene::syncDialogueCursorMode() {
+	Mouse *mouse = _vm->getMouse();
+	const bool dialogueActive = _activeDialog != nullptr || _talkVisible ||
+		_talkActive || _talkDialog != nullptr;
+
+	// Original DIALOG sets DAT_00856f12 (and both DIALOG/TALK set
+	// DAT_008fbb34). While those flags are active, b660 skips the normal
+	// cursor-mode updates and leaves the standard pointer cursor in place.
+	mouse->setModeSwitchEnabled(!dialogueActive);
+	if (dialogueActive && mouse->getCursor() != kCursorPointer)
+		mouse->setCursor(kCursorPointer);
+}
+
 void Scene::showDialog(Dialog *dialog, const Common::String &speaker) {
 	_activeDialog = dialog;
 	_dialogSpeaker = speaker;
@@ -1082,6 +1095,12 @@ void Scene::showDialog(Dialog *dialog, const Common::String &speaker) {
 	_dialogSelectTime = 0;
 	if (dialog != nullptr)
 		dialog->setAnswer(-1);
+	syncDialogueCursorMode();
+}
+
+void Scene::hideDialog() {
+	_activeDialog = nullptr;
+	syncDialogueCursorMode();
 }
 
 void Scene::showTalkPhrase(const Common::String &text, int width, const Common::String &speaker, float speechDurationSeconds, float cursorFactor) {
@@ -1196,6 +1215,7 @@ void Scene::setTalkTimer(uint32 textLength, uint32 cursorDurationMs) {
 	_talkEndTime = now + ticks * kLogicTickMs;
 	_talkCursorEndTime = now + cursorDurationMs;
 	_talkActive = true;
+	syncDialogueCursorMode();
 }
 
 void Scene::cancelTalk() {
@@ -1215,6 +1235,7 @@ void Scene::clearTalkText() {
 		_faceLeft->stopTalking();
 	if (_faceRight != nullptr)
 		_faceRight->stopTalking();
+	syncDialogueCursorMode();
 }
 
 void Scene::drawUI() {
@@ -1655,6 +1676,7 @@ bool Scene::initialize() {
 	_periodicLastTime = _vm->getTotalPlayTime();
 	_periodicAccumulator = 0;
 	_macros["INIT"]->setActive(true);
+	syncDialogueCursorMode();
 
 	return true;
 }
@@ -1676,6 +1698,7 @@ bool Scene::run() {
 		if (!locked && macro->isActive() && macro->isLocked())
 			locked = true;
 	}
+	syncDialogueCursorMode();
 	_vm->getMouse()->setVisible(_activeDialog != nullptr || !locked);
 
 	// Handle player input

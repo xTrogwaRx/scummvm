@@ -65,6 +65,7 @@ class Mouse {
 	OrlandoEngine *_vm;
 	ButtonState _leftButton, _rightButton;
 	CursorMode _cursor;
+	bool _modeSwitchEnabled;
 	Graphics::Surface *_cursorSurfaces[kCursorModes];
 	void updateCursor() const;
 
@@ -106,6 +107,9 @@ public:
 		_cursor = mode;
 		updateCursor();
 	}
+
+	/** Enables or disables changing cursor modes with the right mouse button. */
+	void setModeSwitchEnabled(bool enabled) { _modeSwitchEnabled = enabled; }
 
 	Common::String getCursorMacroName(const Common::String &id) const;
 };

@@ -203,6 +203,8 @@ protected:
 	/** Returns the mask used by an object's shadow. */
 	Graphics::Surface *getShadowSurface(const ShadowState &state) const;
 
+	/** Keeps dialogues on the standard cursor and blocks right-click mode changes. */
+	void syncDialogueCursorMode();
 	/** Draws dialog faces and the current talk text. */
 	void drawUI();
 	/** Returns enabled dialog option indices in the original display order. */
@@ -252,7 +254,7 @@ public:
 	void showFace(const Common::String &id, char side, bool mirrored = true);
 	void hideFace(char side);
 	void showDialog(Dialog *dialog, const Common::String &speaker = Common::String());
-	void hideDialog() { _activeDialog = nullptr; }
+	void hideDialog();
 	bool isDialogActive() const { return _activeDialog != nullptr; }
 	bool playFilm(const Common::String &id, const Common::Point &pos, int mode);
 	bool isFilmActive() const;

@@ -506,10 +506,24 @@ void Scene::shadowBy(const Common::String &filename, int x, int y, int mode) {
 }
 
 void Scene::setSpecShadow(const Common::String &id, const Common::String &filename) {
-	// In the original this selects a palette from another object's sprite;
-	// the shadow silhouette remains CIEN1.BM. Keep the default mask until the
-	// palette banks are reproduced exactly.
-	debug("SETSPECSHADOW %s %s: palette bank not ported yet", id.c_str(), filename.c_str());
+	// Original case 0x99 (SETSPECSHADOW): mark DAT_006e0084[id] and copy the
+	// PBM data pointer of the named element (DAT_00728fb8[element] ->
+	// FUN_00477b70 -> DAT_00b30004) into DAT_007281a0[id]. FUN_00428ce0 then
+	// decompresses that PBM with FUN_0046bc60 and passes it to FUN_0046dda0
+	// as the custom shadow mask instead of CIEN1.BM. This is a silhouette
+	// mask, not a palette bank selection.
+	Graphics::Surface *surface = loadSurface(filename, 8);
+	if (surface == nullptr) {
+		warning("SETSPECSHADOW: Failed to load mask '%s'", filename.c_str());
+		return;
+	}
+
+	ShadowState &state = getShadowState(id);
+	if (state.customSurface != nullptr) {
+		state.customSurface->free();
+		delete state.customSurface;
+	}
+	state.customSurface = surface;
 }
 
 void Scene::animaShadow(const Common::String &elementId, const Common::String &ownerId,

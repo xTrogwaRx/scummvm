@@ -758,7 +758,11 @@ void Jack::walkTo(const Common::Point &dest, uint32 time, int dir) {
 		const int dx = ABS((int)((float)dest.x - _pos.x));
 		const int dy = ABS((int)((float)dest.y - _pos.y));
 		if ((float)dx < 15.0f * _scaleDraw && (float)dy < 6.0f * _scaleDraw) {
-			_ins = nullptr;
+			// Original FUN_00411450 restores the previous direction/sign
+			// and snaps the position, but does not clear the active insertion
+			// state. Clearing it here made Jack's shadow switch between the
+			// insertion CIEN1 mask and the directional stay mask on repeated
+			// WalkTo calls (e.g. knocking at the SC026 door in place).
 			_dest = dest;
 			_prevFacing = _flipped ? -1 : 1;
 			_walk = Vector2(0, 0);

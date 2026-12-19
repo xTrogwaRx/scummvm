@@ -155,8 +155,8 @@ bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float 
 			pos = (Common::Point)personPos;
 			shiftScale = person->getDrawScale();
 		}
-		if (insertionShadow) {
-			// The insertion block saves DAT_00503700 before scaling the
+		if (insertionShadow && id == "JACK") {
+			// The Jack insertion block saves DAT_00503700 before scaling the
 			// insertion sprite and restores it before calling FUN_00427ab0.
 			// That global is the scene perspective scale at the person's Y,
 			// clamped to 0.1..1.0, not the sheet's fixed draw scale.
@@ -2097,6 +2097,11 @@ bool Scene::initialize() {
 	_vm->getJack()->setCheckPriority(true);
 	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
 		i->_value->setCheckPriority(true);
+
+	// The original resets DAT_007ad60c to 1 at scene start (0x42c179), so
+	// Jack's shadow is enabled by default even without SETSHADOW JACK.
+	// Scenes that want it off must issue SETSHADOW JACK 0 explicitly.
+	getShadowState("JACK").enabled = true;
 
 	// PCS files carry a per-person shadow flag. Values 0 and 2 disable the
 	// default mask; other values enable it (DAT_006a19b0 in the original).

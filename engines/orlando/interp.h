@@ -469,6 +469,14 @@ class ScriptInterpreter {
 	 */
 	bool cmdRotateTo(const MacroCommand &cmd);
 	/**
+	 * LOOKTO <x> <y>
+	 * Turns Jack toward (x,y) using the same FUN_00410440/FUN_004108a0 or
+	 * FUN_00415090 branch as ROTATETO, but without waiting for the turn
+	 * queue and without ROTATETO's shown/INIT gates (original case 0x60,
+	 * parser 0x61).
+	 */
+	bool cmdLookTo(const MacroCommand &cmd);
+	/**
 	 * SETFRAME <person> <frame> <mode>
 	 * Selects the current walk frame. Mode 0 stores it directly; modes 2/4
 	 * mirror it with (frame + 6) % 12 depending on the current/previous

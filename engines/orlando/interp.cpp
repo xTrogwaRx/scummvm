@@ -138,7 +138,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdLock,
 	&ScriptInterpreter::cmdHideFaceAt,
 	&ScriptInterpreter::cmdUnknown, // Include: unused
-	&ScriptInterpreter::cmdUnknown, // LookTo
+	&ScriptInterpreter::cmdLookTo, // LookTo
 	&ScriptInterpreter::cmdGetPersonX,
 	&ScriptInterpreter::cmdGetPersonY,
 	&ScriptInterpreter::cmdIncc,
@@ -1235,6 +1235,20 @@ bool ScriptInterpreter::cmdSetDirWalk(const MacroCommand &cmd) {
 	bool invert = toInt(cmd.args[2]);
 
 	_vm->getScene()->getPerson(person)->setDirWalk(invert);
+	return true;
+}
+
+bool ScriptInterpreter::cmdLookTo(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr)
+		return true;
+
+	const int x = getVarOrLiteral(cmd.args[1]);
+	const int y = getVarOrLiteral(cmd.args[2]);
+	jack->lookTo(Common::Point(x, y), _time);
 	return true;
 }
 

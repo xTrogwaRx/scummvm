@@ -701,10 +701,8 @@ void Jack::walkTo(const Common::Point &dest, uint32 time, int dir) {
 	}
 }
 
-bool Jack::rotateTo(const Common::Point &target, uint32 time) {
-	// Original case 0x76 requires DAT_0085cd8a != 0: Jack must already have
-	// been shown/drawn in the scene.
-	if (!_shown)
+bool Jack::turnToward(const Common::Point &target, uint32 time, bool requireShown) {
+	if (requireShown && !_shown)
 		return false;
 
 	int oldDir = 0, oldSign = 1;
@@ -748,6 +746,19 @@ bool Jack::rotateTo(const Common::Point &target, uint32 time) {
 	_time = time;
 	drawTurnFrame(_vm->getScene());
 	return true;
+}
+
+bool Jack::rotateTo(const Common::Point &target, uint32 time) {
+	// Original case 0x76 requires DAT_0085cd8a != 0: Jack must already have
+	// been shown/drawn in the scene.
+	return turnToward(target, time, true);
+}
+
+bool Jack::lookTo(const Common::Point &target, uint32 time) {
+	// Original case 0x60 performs the same FUN_00410440/FUN_004108a0 or
+	// FUN_00415090 branch as ROTATETO, but has no DAT_0085cd8a check and
+	// does not set the waiting flag in FUN_0041a2c0 (it completes at once).
+	return turnToward(target, time, false);
 }
 
 void Jack::stay(int dir) {

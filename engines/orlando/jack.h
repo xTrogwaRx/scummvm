@@ -65,6 +65,7 @@ class Jack : public Person {
 
 	void getFacingForPoint(const Common::Point &target, int &dir, int &sign) const;
 	void setOriginalFacing(int dir, int sign);
+	bool turnToward(const Common::Point &target, uint32 time, bool requireShown);
 	void setTurnQueue(int count, int group0, int flip0, int group1 = 0, int flip1 = 0,
 		int group2 = 0, int flip2 = 0, int group3 = 0, int flip3 = 0);
 	void buildTurnQueue(int oldDir, int oldSign, int newDir, int newSign, bool bVar1, bool rotateInPlace = false);
@@ -87,6 +88,12 @@ public:
 	void getOriginalFacing(int &dir, int &sign) const;
 	/** Implements ROTATETO: stop walking and turn in place toward target (returns true if a turn queue started). */
 	bool rotateTo(const Common::Point &target, uint32 time);
+	/**
+	 * Implements LOOKTO: same facing/turn logic as ROTATETO (original case
+	 * 0x60 vs 0x76), but without the DAT_0085cd8a/_shown gate and without
+	 * waiting for the turn queue to finish.
+	 */
+	bool lookTo(const Common::Point &target, uint32 time);
 	bool isTurning() const { return _turning; }
 	void stay(int dir = kDirectionNone) override;
 };

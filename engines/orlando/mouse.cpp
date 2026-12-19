@@ -84,7 +84,7 @@ Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightBut
 		_cursorAnimTimer(2), _cursorAnimAccumulator(0), _cursorAnimLastTime(0), _cursorTarget(false),
 		_renderedMode(kCursorPointer), _lastRenderedSurface(nullptr), _transitionActive(false), _transitionScale(1.0f), _transitionStep(-0.08f),
 		_transitionOldSurface(nullptr), _transitionSurface(nullptr), _cursorVisualDirty(true),
-		_bulletMenuActive(false), _bulletUseGun(false), _bulletMenuPos(0, 0) {
+		_itemCursorSurface(nullptr), _bulletMenuActive(false), _bulletUseGun(false), _bulletMenuPos(0, 0) {
 	for (int i = 0; i < kCursorItem; i++) {
 		_bulletHover[i] = false;
 		_bulletPrevHover[i] = false;
@@ -209,6 +209,8 @@ static const char *bulletIcons[2][5] = {
 };
 
 const Graphics::Surface *Mouse::getCurrentCursorFrame() const {
+	if (_cursor == kCursorItem && _itemCursorSurface != nullptr)
+		return _itemCursorSurface;
 	const Common::Array<Graphics::Surface *> &frames = _cursorFrames[_cursor];
 	if (frames.empty())
 		return nullptr;
@@ -748,6 +750,13 @@ Common::Point Mouse::getRawPosition() const {
 	return _vm->getEventManager()->getMousePos();
 }
 
+void Mouse::setItemCursorSurface(const Graphics::Surface *surface) {
+	if (_itemCursorSurface == surface)
+		return;
+	_itemCursorSurface = surface;
+	_cursorVisualDirty = true;
+}
+
 Common::Point Mouse::getPosition() const {
 	int offsetX, offsetY;
 	cursorScriptOffset(_cursor, offsetX, offsetY);
@@ -770,7 +779,14 @@ void Mouse::setVisible(bool visible) const {
 }
 
 Common::String Mouse::getCursorMacroName(const Common::String &id) const {
-	Common::String macroName = cursorMacros[_cursor];
+	Common::String macroName;
+	if (_cursor == kCursorItem) {
+		macroName = _vm->getHeldItemName();
+		if (macroName.empty())
+			macroName = cursorMacros[_cursor];
+	} else {
+		macroName = cursorMacros[_cursor];
+	}
 	macroName += "-";
 	macroName += id;
 	return macroName;

@@ -45,6 +45,7 @@
 #include "orlando/jack.h"
 #include "orlando/window.h"
 #include "orlando/mouse.h"
+#include "orlando/inventory.h"
 
 namespace Orlando {
 
@@ -1968,8 +1969,38 @@ bool Scene::initialize() {
 	return true;
 }
 
+bool Scene::canOpenInventory() const {
+	// Original FUN_0042b660 inventory entry checks: active gameplay, no
+	// bullet menu, no active faces/dialogue, no film, and no screen fade.
+	Mouse *mouse = _vm->getMouse();
+	if (_vm->getJack() == nullptr || mouse == nullptr)
+		return false;
+	if (mouse->isBulletMenuActive())
+		return false;
+	if (_faceLeft != nullptr || _faceRight != nullptr)
+		return false;
+	if (_activeFilm != nullptr || _activeDialog != nullptr || _talkVisible)
+		return false;
+	return true;
+}
+
 bool Scene::run() {
 	uint32 time = _vm->getTotalPlayTime();
+
+	Inventory *inventory = _vm->getInventory();
+	if (inventory != nullptr && !inventory->isOpen()) {
+		if (_vm->consumeAction(OrlandoAction::Inventory) && canOpenInventory())
+			inventory->open(this);
+	}
+	if (inventory != nullptr && inventory->isOpen()) {
+		const bool stillOpen = inventory->update(time, this);
+		Mouse *mouse = _vm->getMouse();
+		mouse->updateCursorAnimation(time, false, false);
+		mouse->setVisible(true);
+		if (stillOpen)
+			inventory->draw(_vm->getGraphicsManager());
+		return true;
+	}
 
 	// FUN_0042b660 copies the mouse position into the MOUSEX/MOUSEY script
 	// variables (DAT_006c0492 / DAT_006db142) on every main-loop frame.

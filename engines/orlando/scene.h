@@ -225,6 +225,8 @@ protected:
 
 	/** Keeps dialogues on the standard cursor and blocks right-click mode changes. */
 	void syncDialogueCursorMode();
+	/** Returns true when the inventory hotkey may open the coat screen. */
+	bool canOpenInventory() const;
 	/** Returns true if an element/area under the cursor has a macro for the current cursor mode. */
 	bool hasCursorTarget(const Common::Point &pos);
 	/** Applies HIDEFACEAT once the active talk cursor has finished. */

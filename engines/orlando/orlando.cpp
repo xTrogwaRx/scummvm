@@ -41,6 +41,7 @@
 #include "orlando/sound.h"
 #include "orlando/interp.h"
 #include "orlando/mouse.h"
+#include "orlando/inventory.h"
 #include "orlando/main_menu.h"
 #include "orlando/scene.h"
 #include "orlando/text_parser.h"
@@ -50,7 +51,7 @@ namespace Orlando {
 
 OrlandoEngine::OrlandoEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
 	_graphics(new GraphicsManager(this)), _resources(new ResourceManager(this)), _sound(new SoundManager(this)), _interp(new ScriptInterpreter(this)),
-	_mouse(new Mouse(this)), _scene(nullptr), _newScene(nullptr), _jack(nullptr), _blinkFrameCounter(0), _randState(syst->getMillis()),
+	_mouse(new Mouse(this)), _inventory(new Inventory(this)), _scene(nullptr), _newScene(nullptr), _jack(nullptr), _blinkFrameCounter(0), _randState(syst->getMillis()),
 	_actionPressed(0), _actionHeld(0), _gameDescription(gameDesc) {
 
 	// Search in subfolders
@@ -96,6 +97,7 @@ OrlandoEngine::~OrlandoEngine() {
 	delete _jack;
 	delete _newScene;
 	delete _scene;
+	delete _inventory;
 	delete _mouse;
 	delete _interp;
 	delete _sound;
@@ -188,7 +190,15 @@ Common::Error OrlandoEngine::run() {
 	return Common::kNoError;
 }
 
+Common::String OrlandoEngine::getHeldItemName() const {
+	if (_inventory == nullptr || !_inventory->isHolding())
+		return Common::String();
+	return _inventory->getHeldName();
+}
+
 bool OrlandoEngine::newGame() {
+	_inventory->clear();
+	_mouse->setItemCursorSurface(nullptr);
 	TextParser varlist = TextParser(_resources->loadResourceFile("VARIABLE.ALL"), false);
 	while (!varlist.eof()) {
 		Common::String id = varlist.readString();

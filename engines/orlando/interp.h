@@ -470,6 +470,27 @@ class ScriptInterpreter {
 	 * Resets the macro back to the start.
 	 */
 	bool cmdReactiveSelf(const MacroCommand &cmd);
+	/** TAKE <item>: holds an item bitmap on the cursor. */
+	bool cmdTake(const MacroCommand &cmd);
+	/** GIVE <0..3>: plays Jack's give/hide/hold/lower item insertion. */
+	bool cmdGive(const MacroCommand &cmd);
+	/** PICKUP <0|1>: plays Jack's pickup insertion. */
+	bool cmdPickup(const MacroCommand &cmd);
+	/** NOHAVE: clears the item held on the cursor. */
+	bool cmdNoHave(const MacroCommand &cmd);
+	/** HAVETOOL <item>: adds an item to the inventory. */
+	bool cmdHaveTool(const MacroCommand &cmd);
+	/** NOHAVETOOL <item>: removes an item from the inventory. */
+	bool cmdNoHaveTool(const MacroCommand &cmd);
+	/** MOUSETOTOOL: puts the held item back into the inventory. */
+	bool cmdMouseToTool(const MacroCommand &cmd);
+	/** ITEMPRESENT <item> <var>: stores whether the inventory contains item. */
+	bool cmdItemPresent(const MacroCommand &cmd);
+	/** HAVEGUN / NOHAVEGUN: switches gun mode and bullet-menu assets. */
+	bool cmdHaveGun(const MacroCommand &cmd);
+	bool cmdNoHaveGun(const MacroCommand &cmd);
+	/** EXTRA<number>: UI dispatcher (inventory/gun parts implemented). */
+	bool cmdExtra(const MacroCommand &cmd);
 public:
 	ScriptInterpreter(OrlandoEngine *vm);
 	bool runCommand(Macro *macro, const MacroCommand &cmd, uint32 time);

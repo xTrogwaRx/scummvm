@@ -63,7 +63,6 @@ class Jack : public Person {
 	Graphics::Surface *loadFrame(const char *id);
 	void loadTurnFrames();
 
-	void getOriginalFacing(int &dir, int &sign) const;
 	void getFacingForPoint(const Common::Point &target, int &dir, int &sign) const;
 	void setOriginalFacing(int dir, int sign);
 	void setTurnQueue(int count, int group0, int flip0, int group1 = 0, int flip1 = 0,
@@ -84,6 +83,8 @@ public:
 	void setPerspective(int yMin, int yMax, float scale);
 	void update(uint32 time, Scene *scene) override;
 	void walkTo(const Common::Point &dest, uint32 time, int dir = kDirectionNone) override;
+	/** Returns the original 0..4 facing direction and facing sign. */
+	void getOriginalFacing(int &dir, int &sign) const;
 	/** Implements ROTATETO: stop walking and turn in place toward target (returns true if a turn queue started). */
 	bool rotateTo(const Common::Point &target, uint32 time);
 	bool isTurning() const { return _turning; }

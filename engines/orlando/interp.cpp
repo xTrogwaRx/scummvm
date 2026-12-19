@@ -39,6 +39,7 @@
 #include "orlando/insertion.h"
 #include "orlando/window.h"
 #include "orlando/jack.h"
+#include "orlando/inventory.h"
 
 namespace Orlando {
 
@@ -76,12 +77,12 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdEffect,
 	&ScriptInterpreter::cmdEffectVolume,
 	&ScriptInterpreter::cmdTalkRandom, // TalkRandom
-	&ScriptInterpreter::cmdUnknown, // Take
+	&ScriptInterpreter::cmdTake, // Take
 	&ScriptInterpreter::cmdRunFilmP,
-	&ScriptInterpreter::cmdUnknown, // Extra
+	&ScriptInterpreter::cmdExtra, // Extra
 	&ScriptInterpreter::cmdUnknown, // MoveAR: unused
 	&ScriptInterpreter::cmdSetFrame,
-	&ScriptInterpreter::cmdUnknown, // NoHave
+	&ScriptInterpreter::cmdNoHave, // NoHave
 	&ScriptInterpreter::cmdHideE,
 	&ScriptInterpreter::cmdShowE,
 	&ScriptInterpreter::cmdUnknown, // SetShiftX
@@ -108,11 +109,11 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdMoveE,
 	&ScriptInterpreter::cmdUnknown, // BrightnessE
 	&ScriptInterpreter::cmdWalkEffect,
-	&ScriptInterpreter::cmdUnknown, // HaveGun
-	&ScriptInterpreter::cmdUnknown, // NoHaveGun
+	&ScriptInterpreter::cmdHaveGun, // HaveGun
+	&ScriptInterpreter::cmdNoHaveGun, // NoHaveGun
 	&ScriptInterpreter::cmdActiveMacroAt,
-	&ScriptInterpreter::cmdUnknown, // HaveTool
-	&ScriptInterpreter::cmdUnknown, // NoHaveTool
+	&ScriptInterpreter::cmdHaveTool, // HaveTool
+	&ScriptInterpreter::cmdNoHaveTool, // NoHaveTool
 	&ScriptInterpreter::cmdInc,
 	&ScriptInterpreter::cmdWaitWhile,
 	&ScriptInterpreter::cmdStay,
@@ -172,16 +173,16 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // UnLockCanal: unused
 	&ScriptInterpreter::cmdUnknown, // PointInSecArea
 	&ScriptInterpreter::cmdTalkRandomIndex, // TalkRandomIndex
-	&ScriptInterpreter::cmdUnknown, // MouseToTool
+	&ScriptInterpreter::cmdMouseToTool, // MouseToTool
 	&ScriptInterpreter::cmdUnknown, // RelativeMulP
 	&ScriptInterpreter::cmdMinShadow,
 	&ScriptInterpreter::cmdMaxShadow,
 	&ScriptInterpreter::cmdPutShadow,
 	&ScriptInterpreter::cmdAnimaShadow,
 	&ScriptInterpreter::cmdShiftShadowP,
-	&ScriptInterpreter::cmdUnknown, // Pickup
+	&ScriptInterpreter::cmdPickup, // Pickup
 	&ScriptInterpreter::cmdUnknown, // MusicVolume
-	&ScriptInterpreter::cmdUnknown, // Give
+	&ScriptInterpreter::cmdGive, // Give
 	&ScriptInterpreter::cmdUnknown, // SlapF
 	&ScriptInterpreter::cmdUnknown, // ShootF
 	&ScriptInterpreter::cmdReactiveSelf,
@@ -194,7 +195,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdShadowStatus,
 	&ScriptInterpreter::cmdHideShadow,
 	&ScriptInterpreter::cmdShadowOne, // ShadowOne
-	&ScriptInterpreter::cmdUnknown, // ItemPresent
+	&ScriptInterpreter::cmdItemPresent, // ItemPresent
 	&ScriptInterpreter::cmdUnknown, // IgnoreArea
 	&ScriptInterpreter::cmdUnknown, // SaveAble
 	&ScriptInterpreter::cmdUnknown, // ExitToDos: unused
@@ -1327,6 +1328,175 @@ bool ScriptInterpreter::cmdRunAvx(const MacroCommand &cmd) {
 
 bool ScriptInterpreter::cmdReactiveSelf(const MacroCommand &cmd) {
 	_macro->reset();
+	return true;
+}
+
+namespace {
+
+void playJackInsertion(OrlandoEngine *vm, const Common::String &name) {
+	Scene *scene = vm->getScene();
+	Jack *jack = vm->getJack();
+	if (scene == nullptr || jack == nullptr)
+		return;
+
+	Insertion *ins = scene->getInsertion(name);
+	if (ins == nullptr) {
+		warning("ScriptInterpreter: Global insertion '%s' not found", name.c_str());
+		return;
+	}
+	jack->setInsertion(ins);
+	ins->init(true, false, vm->getTotalPlayTime(), jack);
+	scene->zSort(jack);
+}
+
+Common::String giveInsertionName(OrlandoEngine *vm, int mode) {
+	const bool uniform = vm->getVariable("JACKISWOJ") != 0;
+	int dir = 0;
+	int sign = 1;
+	if (Jack *jack = vm->getJack())
+		jack->getOriginalFacing(dir, sign);
+
+	const char *action = "OPUSZCZA_WYC";
+	if (mode == 0)
+		action = "DAJE_DO_WYC";
+	else if (mode == 1)
+		action = "CHOWA_WYC";
+	else if (mode == 2)
+		action = "STAY_DO_WYC";
+
+	const char *direction = "D";
+	switch (dir) {
+	case 1: direction = "L"; break;
+	case 2: direction = "U"; break;
+	case 3: direction = "LD"; break;
+	case 4: direction = "RU"; break;
+	default: break;
+	}
+	return Common::String::format("%s_%s_%s", action, uniform ? "DM" : "DP", direction);
+}
+
+Common::String pickupInsertionName(OrlandoEngine *vm, int phase) {
+	const bool uniform = vm->getVariable("JACKISWOJ") != 0;
+	int dir = 0;
+	int sign = 1;
+	if (Jack *jack = vm->getJack())
+		jack->getOriginalFacing(dir, sign);
+
+	const int phaseIndex = (phase == 0) ? 0 : 1;
+	if (dir == 3) {
+		if (uniform)
+			return Common::String::format("PM_LD%d", phaseIndex);
+		return Common::String::format("SC34P%d", phaseIndex);
+	}
+
+	const char *direction = "D";
+	switch (dir) {
+	case 1: direction = "L"; break;
+	case 2: direction = "U"; break;
+	case 4: direction = "RU"; break;
+	default: break;
+	}
+	return Common::String::format("%s_%s%d", uniform ? "PM" : "PP", direction, phaseIndex);
+}
+
+} // End of anonymous namespace
+
+bool ScriptInterpreter::cmdTake(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getInventory()->takeItem(cmd.args[1], _vm->getScene());
+	return true;
+}
+
+bool ScriptInterpreter::cmdGive(const MacroCommand &cmd) {
+	int mode = (cmd.args.size() > 1) ? toInt(cmd.args[1]) : 3;
+	// Original treats any value other than 0/1/2 as OPUSZCZA.
+	if (mode < 0 || mode > 3)
+		mode = 3;
+	playJackInsertion(_vm, giveInsertionName(_vm, mode));
+	return true;
+}
+
+bool ScriptInterpreter::cmdPickup(const MacroCommand &cmd) {
+	int phase = (cmd.args.size() > 1) ? toInt(cmd.args[1]) : 0;
+	playJackInsertion(_vm, pickupInsertionName(_vm, phase));
+	return true;
+}
+
+bool ScriptInterpreter::cmdNoHave(const MacroCommand &cmd) {
+	_vm->getInventory()->clearHeld(true);
+	return true;
+}
+
+bool ScriptInterpreter::cmdHaveTool(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getInventory()->addItemFromScene(cmd.args[1], _vm->getScene());
+	return true;
+}
+
+bool ScriptInterpreter::cmdNoHaveTool(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getInventory()->removeItem(cmd.args[1], true);
+	return true;
+}
+
+bool ScriptInterpreter::cmdMouseToTool(const MacroCommand &cmd) {
+	if (_vm->getInventory()->isHolding())
+		_vm->getInventory()->stowHeldItem();
+	return true;
+}
+
+bool ScriptInterpreter::cmdItemPresent(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	_vm->getVariable(cmd.args[2]) = _vm->getInventory()->hasItem(cmd.args[1]) ? 1 : 0;
+	return true;
+}
+
+bool ScriptInterpreter::cmdHaveGun(const MacroCommand &cmd) {
+	_vm->getVariable("GUN") = 1;
+	if (Mouse *mouse = _vm->getMouse())
+		mouse->resetBulletMenu(true);
+	return true;
+}
+
+bool ScriptInterpreter::cmdNoHaveGun(const MacroCommand &cmd) {
+	_vm->getVariable("GUN") = 0;
+	if (Mouse *mouse = _vm->getMouse()) {
+		mouse->resetBulletMenu(false);
+		if (mouse->getCursor() == kCursorGun)
+			mouse->setCursor(kCursorPointer);
+	}
+	return true;
+}
+
+bool ScriptInterpreter::cmdExtra(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+
+	const int type = toInt(cmd.args[1]);
+	switch (type) {
+	case 1:
+		// Original EXTRA 1 loads POCISK2 and sets GUN=1.
+		cmdHaveGun(cmd);
+		break;
+	case 4:
+		// Original FUN_004145a0 is an empty stub.
+		break;
+	case 10:
+		// Original EXTRA 10 closes/clears a menu state; no ported UI yet.
+		break;
+	case 11:
+		// Rebuilds the inventory belt and compacts the second slot bank.
+		if (_vm->getInventory() != nullptr)
+			_vm->getInventory()->compact();
+		break;
+	default:
+		warning("ScriptInterpreter: EXTRA %d is not implemented yet", type);
+		break;
+	}
 	return true;
 }
 

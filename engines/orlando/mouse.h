@@ -98,6 +98,9 @@ class Mouse {
 	Graphics::Surface *_transitionSurface;
 	bool _cursorVisualDirty;
 
+	// Dynamic item cursor surface while an inventory item is held (mode 5).
+	const Graphics::Surface *_itemCursorSurface;
+
 	// Bullet action menu (original POCISK.BM / POCISK2.BM elements).
 	bool _bulletMenuActive;
 	bool _bulletUseGun;
@@ -108,7 +111,6 @@ class Mouse {
 	Graphics::Surface *_bulletIcons[2][kCursorItem];
 
 	const Graphics::Surface *getCurrentCursorFrame() const;
-	Common::Point getRawPosition() const;
 	void updateCursorVisual();
 	void updateCursorFrameState(bool dialogueActive);
 	void updateCursorFollowMouse();
@@ -135,6 +137,10 @@ public:
 	 * @return Position in screen coordinates.
 	 */
 	Common::Point getPosition() const;
+	/** Raw hardware cursor position (before the per-mode script offset). */
+	Common::Point getRawPosition() const;
+	/** Sets the bitmap used by the held-item cursor (mode 5). */
+	void setItemCursorSurface(const Graphics::Surface *surface);
 	/**
 	 * Checks if the mouse is over a screen region.
 	 * @param rect Region coordinates.

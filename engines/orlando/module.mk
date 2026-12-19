@@ -11,6 +11,7 @@ MODULE_OBJS = \
 	main_menu.o \
 	font.o \
 	mouse.o \
+	inventory.o \
 	sound.o \
 	libgsm.o \
 	flx_anim.o \

@@ -58,6 +58,7 @@ class ScriptInterpreter;
 class Mouse;
 class Scene;
 class Jack;
+class Inventory;
 
 /**
  * Engine for the Jack Orlando adventure game.
@@ -68,6 +69,7 @@ class OrlandoEngine : public Engine {
 	SoundManager *_sound;
 	ScriptInterpreter *_interp;
 	Mouse *_mouse;
+	Inventory *_inventory;
 
 	Scene *_scene, *_newScene;
 	Common::HashMap<Common::String, int> _vars;
@@ -94,6 +96,8 @@ public:
 	SoundManager *getSoundManager() { return _sound; }
 	ScriptInterpreter *getScriptInterpreter() { return _interp; }
 	Mouse *getMouse() { return _mouse; }
+	Inventory *getInventory() { return _inventory; }
+	Common::String getHeldItemName() const;
 	Scene *getScene() { return _scene; }
 	int &getVariable(const Common::String &id) { return _vars[id]; }
 	Jack *getJack() { return _jack; }

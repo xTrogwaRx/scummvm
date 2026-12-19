@@ -31,6 +31,26 @@ struct ADGameDescription;
 
 namespace Orlando {
 
+/** Game actions exposed in ScummVM's Keymaps settings tab. */
+enum class OrlandoAction : uint32 {
+	Inventory = 1,
+	InventoryUp,
+	InventoryDown,
+	InventoryPageUp,
+	InventoryPageDown,
+	InventoryHome,
+	InventoryEnd,
+	Save,
+	Load,
+	PauseMenu,
+	QuickSave,
+	QuickLoad,
+	Quit,
+	Map,
+	SkipScene,
+	Skip
+};
+
 class GraphicsManager;
 class ResourceManager;
 class SoundManager;
@@ -54,8 +74,13 @@ class OrlandoEngine : public Engine {
 	Jack *_jack;
 	uint32 _blinkFrameCounter;
 	uint32 _randState;
+	uint32 _actionPressed;
+	uint32 _actionHeld;
 
 	void debugScenes();
+	void handleActionStart(OrlandoAction action);
+	void handleActionEnd(OrlandoAction action);
+	static uint32 actionBit(OrlandoAction action) { return 1U << (uint32)action; }
 public:
 	OrlandoEngine(OSystem *syst, const ADGameDescription *gameDesc);
 	~OrlandoEngine();
@@ -77,6 +102,10 @@ public:
 	/** Original FUN_00487180 MSVC rand() helper (0..32767). */
 	uint32 getRandom15();
 	int getWalkSpeed() const;
+	/** Returns true once for an action press in the current frame. */
+	bool consumeAction(OrlandoAction action);
+	/** Returns whether an action is currently held down. */
+	bool isActionHeld(OrlandoAction action) const { return (_actionHeld & actionBit(action)) != 0; }
 
 	// Detection related functions
 	const ADGameDescription *_gameDescription;

@@ -127,6 +127,8 @@ public:
 	void reset();
 	/** Handles mouse events. */
 	void onEvent(const Common::Event &event);
+	/** Marks the Cancel/Skip action as pressed for the current frame. */
+	void setEscapePressed() { _escapePressed = true; }
 	/**
 	 * Gets the current mouse position.
 	 * @return Position in screen coordinates.

@@ -29,8 +29,10 @@
 #include "common/error.h"
 #include "common/events.h"
 #include "common/system.h"
+#include "common/translation.h"
 #include "common/util.h"
 #include "graphics/framelimiter.h"
+#include "gui/message.h"
 
 #include "orlando/orlando.h"
 #include "orlando/debugger.h"
@@ -48,7 +50,8 @@ namespace Orlando {
 
 OrlandoEngine::OrlandoEngine(OSystem *syst, const ADGameDescription *gameDesc) : Engine(syst),
 	_graphics(new GraphicsManager(this)), _resources(new ResourceManager(this)), _sound(new SoundManager(this)), _interp(new ScriptInterpreter(this)),
-	_mouse(new Mouse(this)), _scene(nullptr), _newScene(nullptr), _jack(nullptr), _blinkFrameCounter(0), _randState(syst->getMillis()), _gameDescription(gameDesc) {
+	_mouse(new Mouse(this)), _scene(nullptr), _newScene(nullptr), _jack(nullptr), _blinkFrameCounter(0), _randState(syst->getMillis()),
+	_actionPressed(0), _actionHeld(0), _gameDescription(gameDesc) {
 
 	// Search in subfolders
 	const Common::FSNode gameDataDir(Common::Path(ConfMan.get("path")));
@@ -67,6 +70,26 @@ uint32 OrlandoEngine::getRandom15() {
 int OrlandoEngine::getWalkSpeed() const {
 	int walkSpeed = ConfMan.hasKey("orlando_walk_speed") ? ConfMan.getInt("orlando_walk_speed") : 1;
 	return CLIP(walkSpeed, 0, 6);
+}
+
+bool OrlandoEngine::consumeAction(OrlandoAction action) {
+	const uint32 bit = actionBit(action);
+	if ((_actionPressed & bit) == 0)
+		return false;
+	_actionPressed &= ~bit;
+	return true;
+}
+
+void OrlandoEngine::handleActionStart(OrlandoAction action) {
+	_actionPressed |= actionBit(action);
+	_actionHeld |= actionBit(action);
+
+	if (action == OrlandoAction::Skip)
+		_mouse->setEscapePressed();
+}
+
+void OrlandoEngine::handleActionEnd(OrlandoAction action) {
+	_actionHeld &= ~actionBit(action);
 }
 
 OrlandoEngine::~OrlandoEngine() {
@@ -132,10 +155,24 @@ Common::Error OrlandoEngine::run() {
 					getDebugger()->attach();
 				}
 				break;
+			case Common::EVENT_CUSTOM_ENGINE_ACTION_START:
+				handleActionStart((OrlandoAction)event.customType);
+				break;
+			case Common::EVENT_CUSTOM_ENGINE_ACTION_END:
+				handleActionEnd((OrlandoAction)event.customType);
+				break;
 			default:
 				break;
 			}
 		}
+
+		if (consumeAction(OrlandoAction::Quit)) {
+			GUI::MessageDialog dialog(_("Are you sure you want to quit?"), _("Yes"), _("No"));
+			if (dialog.runModal() == GUI::kMessageOK)
+				quitGame();
+		}
+		if (shouldQuit())
+			break;
 
 		_sound->update();
 
@@ -145,6 +182,7 @@ Common::Error OrlandoEngine::run() {
 		getDebugger()->onFrame();
 		frameLimiter.delayBeforeSwap();
 		_graphics->updateScreen();
+		_actionPressed = 0;
 	}
 
 	return Common::kNoError;

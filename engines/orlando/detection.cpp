@@ -24,6 +24,10 @@
 #include "common/translation.h"
 #include "engines/advancedDetector.h"
 
+#include "backends/keymapper/action.h"
+#include "backends/keymapper/keymap.h"
+#include "backends/keymapper/standard-actions.h"
+
 #include "orlando/options.h"
 #include "orlando/orlando.h"
 
@@ -185,6 +189,7 @@ public:
 
 	bool hasFeature(MetaEngineFeature f) const override;
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
+	Common::KeymapArray initKeymaps(const char *target) const override;
 	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const override;
 };
 
@@ -201,6 +206,54 @@ bool Orlando::OrlandoEngine::hasFeature(EngineFeature f) const {
 Common::Error OrlandoMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {
 	*engine = new Orlando::OrlandoEngine(syst, desc);
 	return Common::kNoError;
+}
+
+Common::KeymapArray OrlandoMetaEngine::initKeymaps(const char *target) const {
+	using namespace Common;
+	(void)target;
+
+	// Keep the keymap id and standard action ids so existing mouse/skip
+	// bindings from previous versions remain valid.
+	Keymap *keymap = new Keymap(Keymap::kKeymapTypeGame, "engine-default", _("Default game keymap"));
+	keymap->setPartialMatchAllowed(false);
+
+	Action *act = new Action(kStandardActionLeftClick, _("Left click"));
+	act->setLeftClickEvent();
+	act->addDefaultInputMapping("MOUSE_LEFT");
+	act->addDefaultInputMapping("JOY_A");
+	keymap->addAction(act);
+
+	act = new Action(kStandardActionRightClick, _("Right click"));
+	act->setRightClickEvent();
+	act->addDefaultInputMapping("MOUSE_RIGHT");
+	act->addDefaultInputMapping("JOY_B");
+	keymap->addAction(act);
+
+	auto addAction = [keymap](const char *id, const U32String &description, OrlandoAction action, const char *defaultInput) {
+		Action *a = new Action(id, description);
+		a->setCustomEngineActionEvent((CustomEventType)action);
+		a->addDefaultInputMapping(defaultInput);
+		keymap->addAction(a);
+	};
+
+	addAction("INVENTORY", _("Inventory"), OrlandoAction::Inventory, "F1");
+	addAction("INV_UP", _("Inventory: scroll up"), OrlandoAction::InventoryUp, "UP");
+	addAction("INV_DOWN", _("Inventory: scroll down"), OrlandoAction::InventoryDown, "DOWN");
+	addAction("INV_PAGE_UP", _("Inventory: page up"), OrlandoAction::InventoryPageUp, "PAGEUP");
+	addAction("INV_PAGE_DOWN", _("Inventory: page down"), OrlandoAction::InventoryPageDown, "PAGEDOWN");
+	addAction("INV_HOME", _("Inventory: first page"), OrlandoAction::InventoryHome, "HOME");
+	addAction("INV_END", _("Inventory: last page"), OrlandoAction::InventoryEnd, "END");
+	addAction(kStandardActionSave, _("Save game"), OrlandoAction::Save, "F2");
+	addAction(kStandardActionLoad, _("Load game"), OrlandoAction::Load, "F3");
+	addAction(kStandardActionOpenMainMenu, _("Pause menu"), OrlandoAction::PauseMenu, "F4");
+	addAction("QUICKSAVE", _("Quick save"), OrlandoAction::QuickSave, "F5");
+	addAction("QUICKLOAD", _("Quick load"), OrlandoAction::QuickLoad, "F6");
+	addAction("QUIT", _("Quit game"), OrlandoAction::Quit, "F10");
+	addAction("MAP", _("Map"), OrlandoAction::Map, "m");
+	addAction("SKIPSCENE", _("Skip scene"), OrlandoAction::SkipScene, "BACKSPACE");
+	addAction(kStandardActionSkip, _("Skip / close"), OrlandoAction::Skip, "ESCAPE");
+
+	return Keymap::arrayOf(keymap);
 }
 
 GUI::OptionsContainerWidget *OrlandoMetaEngine::buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const {

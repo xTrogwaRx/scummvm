@@ -299,7 +299,8 @@ bool AvxVideo::run() {
 		}
 	}
 
-	if (_stream->eos() || _vm->getMouse()->getLeftButton() == kButtonReleased) {
+	if (_stream->eos() || _vm->getMouse()->getLeftButton() == kButtonReleased ||
+			_vm->isActionHeld(OrlandoAction::Skip) || _vm->consumeAction(OrlandoAction::Skip)) {
 		_vm->gotoScene(new MainMenu(_vm));
 	}
 

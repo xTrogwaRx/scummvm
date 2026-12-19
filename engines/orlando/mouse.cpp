@@ -586,10 +586,6 @@ void Mouse::onEvent(const Common::Event &event) {
 	case Common::EVENT_RBUTTONUP:
 		_rightButton = kButtonReleased;
 		break;
-	case Common::EVENT_KEYDOWN:
-		if (event.kbd.keycode == Common::KEYCODE_ESCAPE)
-			_escapePressed = true;
-		break;
 	default:
 		break;
 	}

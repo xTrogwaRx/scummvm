@@ -75,6 +75,11 @@ bool OrlandoEngine::isVersionRU() const {
 	return _gameDescription->language == Common::RU_RUS;
 }
 
+/** Returns the detected game language. */
+Common::Language OrlandoEngine::getLanguage() const {
+	return _gameDescription->language;
+}
+
 /**
  * Known game variants:
  * @li 1997 DOS version: Standard Performance

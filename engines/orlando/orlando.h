@@ -25,6 +25,7 @@
 
 #include "engines/engine.h"
 #include "common/hash-str.h"
+#include "common/language.h"
 #include "orlando/debugger.h"
 
 struct ADGameDescription;
@@ -113,6 +114,7 @@ public:
 
 	// Detection related functions
 	const ADGameDescription *_gameDescription;
+	Common::Language getLanguage() const;
 	bool isVersionSP() const;
 	bool isVersionHP() const;
 	bool isVersionDC() const;

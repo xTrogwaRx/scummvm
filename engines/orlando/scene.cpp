@@ -1384,13 +1384,53 @@ bool Scene::hasAnySceneTarget(const Common::Point &pos) const {
 void Scene::triggerItemRefusal() {
 	// Original FUN_00423f40: generic "that won't work" response when an item
 	// is used on a target with neither "<item>-<target>" nor "PIERDOLA-<target>".
-	static const char *kTexts[3] = {
+	// The localization setup at startup copies the three strings and widths
+	// from language-specific data tables; the Russian strings use the same
+	// keyboard-layout/Cyrillic byte encoding as the RU DCN and embedded font.
+	static const char *kTextsEN[3] = {
+		"That won't amount to anythin'.",
+		"A guy could do somethin' good with that.",
+		"Bad idea."
+	};
+	static const int kWidthsEN[3] = { 280, 275, 80 };
+	static const char *kTextsDE[3] = {
 		"So wird das wohl nichts.",
 		"Damit kann man sicherlich etwas gescheiteres anstellen.",
 		"Keine gute Idee."
 	};
-	static const int kWidths[3] = { 220, 275, 150 };
+	static const int kWidthsDE[3] = { 220, 275, 150 };
+	static const char *kTextsPL[3] = {
+		"Nie mog\221 tego tu zostawi\215.",
+		"To jeszcze mo\247e si\221 przyda\215.",
+		"Bardzo g\222upi pomys\222."
+	};
+	static const int kWidthsPL[3] = { 245, 265, 185 };
+	static const char *kTextsRU[3] = {
+		"\335nj \341tcgjktpyj.",
+		"\335njve vj\346yj yfqnb kexitt ghbvtytybt.",
+		"Ytdthyj."
+	};
+	static const int kWidthsRU[3] = { 280, 275, 80 };
 	static const char *kSounds[3] = { "N010.SND", "N020.SND", "N030.SND" };
+
+	const char *const *texts = kTextsEN;
+	const int *widths = kWidthsEN;
+	switch (_vm->getLanguage()) {
+	case Common::DE_DEU:
+		texts = kTextsDE;
+		widths = kWidthsDE;
+		break;
+	case Common::PL_POL:
+		texts = kTextsPL;
+		widths = kWidthsPL;
+		break;
+	case Common::RU_RUS:
+		texts = kTextsRU;
+		widths = kWidthsRU;
+		break;
+	default:
+		break;
+	}
 
 	_itemRefusalIndex = (_itemRefusalIndex + 1) % 3;
 	const int index = _itemRefusalIndex;
@@ -1414,7 +1454,7 @@ void Scene::triggerItemRefusal() {
 
 	const int mouseX = (_vm->getMouse() != nullptr) ? _vm->getMouse()->getPosition().x : 0;
 	const Common::String speaker = (mouseX > _scrollX + 320) ? "RIGHT" : "LEFT";
-	showTalkPhrase(kTexts[index], kWidths[index], speaker, duration, 0.013f);
+	showTalkPhrase(texts[index], widths[index], speaker, duration, 0.013f);
 	_talkRefusal = true;
 }
 

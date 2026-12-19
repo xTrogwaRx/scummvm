@@ -51,6 +51,31 @@ static bool insideStrict(int left, int top, int right, int bottom, const Common:
 	return pt.x > left && pt.x < right && pt.y > top && pt.y < bottom;
 }
 
+// Original FUN_0042b080 converts the hardware cursor position to script
+// coordinates (MOUSEX/MOUSEY) with a per-mode offset. The original draws the
+// cursor frame centered on the hardware position (FUN_00426300), so ScummVM's
+// cursor hotspot is always the frame center while game logic uses this offset.
+static void cursorScriptOffset(CursorMode mode, int &offsetX, int &offsetY) {
+	switch (mode) {
+	case kCursorPointer:  offsetX = 9;  offsetY = 12; break;
+	case kCursorExamine:  offsetX = 4;  offsetY = 4;  break;
+	case kCursorHit:      offsetX = 7;  offsetY = 10; break;
+	case kCursorGun:      offsetX = 0;  offsetY = 0;  break;
+	case kCursorTake:     offsetX = 10; offsetY = -8; break;
+	case kCursorItem:
+	case kCursorScrollLeft:
+	case kCursorScrollRight:
+		offsetX = 0;
+		offsetY = 0;
+		break;
+	default:
+		// Directional arrow cursors (original modes 0x0a..0x11).
+		offsetX = 9;
+		offsetY = 12;
+		break;
+	}
+}
+
 } // End of anonymous namespace
 
 Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer), _modeSwitchEnabled(true),
@@ -222,7 +247,7 @@ void Mouse::renderScaledCursor(const Graphics::Surface *source, float scale) {
 	if (source == nullptr || source->w <= 0 || source->h <= 0)
 		return;
 	if (source->format.bytesPerPixel != 2) {
-		CursorMan.replaceCursor(source->getPixels(), source->w, source->h, 0, 0, 0, false, &source->format);
+		CursorMan.replaceCursor(source->getPixels(), source->w, source->h, source->w / 2, source->h / 2, 0, false, &source->format);
 		return;
 	}
 
@@ -280,7 +305,7 @@ void Mouse::renderScaledCursor(const Graphics::Surface *source, float scale) {
 		}
 	}
 
-	CursorMan.replaceCursor(scaled->getPixels(), scaled->w, scaled->h, 0, 0, 0, false, &scaled->format);
+	CursorMan.replaceCursor(scaled->getPixels(), scaled->w, scaled->h, scaled->w / 2, scaled->h / 2, 0, false, &scaled->format);
 	Graphics::Surface *old = _transitionSurface;
 	_transitionSurface = scaled;
 	if (old != nullptr) {
@@ -300,7 +325,7 @@ void Mouse::updateCursorVisual() {
 			source = current;
 		renderScaledCursor(source, _transitionScale);
 	} else {
-		CursorMan.replaceCursor(current->getPixels(), current->w, current->h, 0, 0, 0, false, &current->format);
+		CursorMan.replaceCursor(current->getPixels(), current->w, current->h, current->w / 2, current->h / 2, 0, false, &current->format);
 		if (_transitionSurface != nullptr) {
 			_transitionSurface->free();
 			delete _transitionSurface;
@@ -331,7 +356,7 @@ void Mouse::advanceCursorTransition() {
 }
 
 void Mouse::updateCursorFollowMouse() {
-	const int rawX = getPosition().x;
+	const int rawX = getRawPosition().x;
 	if (_lastMouseX < rawX && _pointerFrame < 8)
 		_pointerFrame++;
 	if (rawX < _lastMouseX && _pointerFrame > 0)
@@ -466,7 +491,7 @@ void Mouse::resetCursorAnimationState() {
 	_examineDir = 1;
 	_actionFrame = 0;
 	_actionCounter = 0;
-	_lastMouseX = getPosition().x;
+	_lastMouseX = getRawPosition().x;
 	_cursorAnimTimer = 2;
 	_cursorAnimAccumulator = 0;
 	_cursorAnimLastTime = 0;
@@ -629,13 +654,12 @@ bool Mouse::updateBulletMenu(bool allowed, int scrollX) {
 		}
 		setCursor(kCursorPointer);
 
-		const Common::Point mousePos = getPosition();
-		// The original places the bullet at rawMouse - (102,97) and tests hits
-		// with the pointer-mode script cursor at rawMouse - (9,12). In ports
-		// ScummVM's cursor hotspot is (0,0), so getPosition() is that script
-		// point (arrow tip); convert the same relative placement to it.
-		int x = mousePos.x - 93;
-		int y = mousePos.y - 85;
+		const Common::Point rawMousePos = getRawPosition();
+		// The original places the bullet at rawMouse - (102,97); hit tests use
+		// MOUSEX/MOUSEY, which are derived from rawMouse using the current
+		// cursor mode's offset in FUN_0042b080.
+		int x = rawMousePos.x - 102;
+		int y = rawMousePos.y - 97;
 		const int minX = scrollX + 10;
 		const int maxX = scrollX + 630 - bg->w;
 		if (x < minX)
@@ -720,8 +744,17 @@ void Mouse::drawBulletMenu(GraphicsManager *graphics) const {
 	}
 }
 
-Common::Point Mouse::getPosition() const {
+Common::Point Mouse::getRawPosition() const {
 	return _vm->getEventManager()->getMousePos();
+}
+
+Common::Point Mouse::getPosition() const {
+	int offsetX, offsetY;
+	cursorScriptOffset(_cursor, offsetX, offsetY);
+	Common::Point pos = getRawPosition();
+	pos.x -= offsetX;
+	pos.y -= offsetY;
+	return pos;
 }
 
 bool Mouse::isOver(const Common::Rect &rect) const {

@@ -108,6 +108,7 @@ class Mouse {
 	Graphics::Surface *_bulletIcons[2][kCursorItem];
 
 	const Graphics::Surface *getCurrentCursorFrame() const;
+	Common::Point getRawPosition() const;
 	void updateCursorVisual();
 	void updateCursorFrameState(bool dialogueActive);
 	void updateCursorFollowMouse();

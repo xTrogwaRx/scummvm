@@ -151,6 +151,10 @@ public:
 	Common::Point getRawPosition() const;
 	/** Sets the bitmap used by the held-item cursor (mode 5). */
 	void setItemCursorSurface(const Graphics::Surface *surface);
+	/** RAMKA.BM overlay used around the held-item cursor on targets. */
+	const Graphics::Surface *getItemFrameSurface() const;
+	/** Whether a valid hover target was found for the current cursor mode. */
+	bool isCursorTarget() const { return _cursorTarget; }
 	/**
 	 * Checks if the mouse is over a screen region.
 	 * @param rect Region coordinates.

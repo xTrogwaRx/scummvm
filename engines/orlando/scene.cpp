@@ -132,7 +132,7 @@ Common::Array<byte> buildTalkMouthPattern(const Common::String &text, bool hasVo
 } // End of anonymous namespace
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f), _pointRotate(0),
-	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
+	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkRefusal(false), _itemRefusalIndex(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
@@ -1280,6 +1280,65 @@ bool Scene::hasCursorTarget(const Common::Point &pos) {
 	return false;
 }
 
+bool Scene::hasAnySceneTarget(const Common::Point &pos) const {
+	// Original hover resolvers FUN_00424ea0 / FUN_004245d0 set
+	// DAT_006c6a76 when any area/object sprite is under the cursor.
+	// b660 uses that flag to draw RAMKA.BM around a held item (0x42cc3f).
+	for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
+		if (i->_value->contains(pos))
+			return true;
+	}
+	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
+		if (i->_value->hitTest(pos))
+			return true;
+	}
+	Jack *jack = _vm->getJack();
+	if (jack != nullptr && jack->hitTest(pos))
+		return true;
+	for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+		if (i->_value->contains(pos))
+			return true;
+	}
+	return false;
+}
+
+void Scene::triggerItemRefusal() {
+	// Original FUN_00423f40: generic "that won't work" response when an item
+	// is used on a target with neither "<item>-<target>" nor "PIERDOLA-<target>".
+	static const char *kTexts[3] = {
+		"So wird das wohl nichts.",
+		"Damit kann man sicherlich etwas gescheiteres anstellen.",
+		"Keine gute Idee."
+	};
+	static const int kWidths[3] = { 220, 275, 150 };
+	static const char *kSounds[3] = { "N010.SND", "N020.SND", "N030.SND" };
+
+	_itemRefusalIndex = (_itemRefusalIndex + 1) % 3;
+	const int index = _itemRefusalIndex;
+	cancelTalk();
+
+	float duration = 0.0f;
+	if (Common::File *file = loadFile(_vm->getSoundManager()->getSpeech(kSounds[index]))) {
+		if (file->size() >= 12) {
+			file->seek(0);
+			const uint32 format = file->readUint32LE();
+			file->readUint32LE();
+			const uint32 samples = file->readUint32LE();
+			file->seek(0);
+			if (format >= 50 && format <= 53 && samples > 0)
+				duration = (float)samples / 44100.0f;
+		}
+		_itemRefusalSound = _vm->getSoundManager()->playFile(file, Audio::Mixer::kSpeechSoundType);
+		if (!_vm->_mixer->isSoundHandleActive(_itemRefusalSound))
+			duration = 0.0f;
+	}
+
+	const int mouseX = (_vm->getMouse() != nullptr) ? _vm->getMouse()->getPosition().x : 0;
+	const Common::String speaker = (mouseX > _scrollX + 320) ? "RIGHT" : "LEFT";
+	showTalkPhrase(kTexts[index], kWidths[index], speaker, duration, 0.013f);
+	_talkRefusal = true;
+}
+
 void Scene::syncDialogueCursorMode() {
 	Mouse *mouse = _vm->getMouse();
 	const bool dialogueActive = _activeDialog != nullptr || _talkVisible ||
@@ -1288,9 +1347,16 @@ void Scene::syncDialogueCursorMode() {
 	// Original DIALOG sets DAT_00856f12 (and both DIALOG/TALK set
 	// DAT_008fbb34). While those flags are active, b660 skips the normal
 	// cursor-mode updates/bullet menu and leaves the standard pointer cursor in place.
+	// When the talk/dialog ends, a still-held item must return to cursor mode 5
+	// (original restores DAT_008fbb06=5/DAT_00729030=DAT_006db10c at 42ebfb).
 	mouse->setModeSwitchEnabled(!dialogueActive);
-	if (dialogueActive && mouse->getCursor() != kCursorPointer)
-		mouse->setCursor(kCursorPointer);
+	if (dialogueActive) {
+		if (mouse->getCursor() != kCursorPointer)
+			mouse->setCursor(kCursorPointer);
+	} else if (_vm->getInventory() != nullptr && _vm->getInventory()->isHolding()) {
+		if (mouse->getCursor() != kCursorItem)
+			mouse->setCursor(kCursorItem);
+	}
 }
 
 void Scene::showDialog(Dialog *dialog, const Common::String &speaker) {
@@ -1309,6 +1375,13 @@ void Scene::hideDialog() {
 }
 
 void Scene::showTalkPhrase(const Common::String &text, int width, const Common::String &speaker, float speechDurationSeconds, float cursorFactor) {
+	if (_talkRefusal) {
+		if (_vm->_mixer->isSoundHandleActive(_itemRefusalSound))
+			_vm->_mixer->stopHandle(_itemRefusalSound);
+		_itemRefusalSound = Audio::SoundHandle();
+		_talkRefusal = false;
+	}
+
 	Common::Point pos;
 	Graphics::TextAlign align = Graphics::kTextAlignCenter;
 	bool bottom = false;
@@ -1448,6 +1521,10 @@ void Scene::clearTalkText() {
 	_talkCursorEndTime = 0;
 	_talkActive = false;
 	_talkFaceSide = 0;
+	if (_vm->_mixer->isSoundHandleActive(_itemRefusalSound))
+		_vm->_mixer->stopHandle(_itemRefusalSound);
+	_itemRefusalSound = Audio::SoundHandle();
+	_talkRefusal = false;
 	if (_faceLeft != nullptr)
 		_faceLeft->stopTalking();
 	if (_faceRight != nullptr)
@@ -2051,6 +2128,8 @@ bool Scene::run() {
 	bool cursorTarget = false;
 	if (mouse->getCursor() <= kCursorTake && !cursorDialogueActive)
 		cursorTarget = hasCursorTarget(mouse->getPosition());
+	else if (mouse->getCursor() == kCursorItem && !cursorDialogueActive)
+		cursorTarget = hasAnySceneTarget(mouse->getPosition());
 	mouse->updateCursorAnimation(time, cursorTarget, cursorDialogueActive);
 	mouse->setVisible(_activeDialog != nullptr || !locked);
 
@@ -2064,7 +2143,7 @@ bool Scene::run() {
 		} else if (_activeFilm != nullptr && _vm->getMouse()->getLeftButton() == kButtonReleased) {
 			_activeFilm->stop();
 			_activeFilm = nullptr;
-		} else if (_activeDialog == nullptr && _talkVisible && _talkDialog != nullptr &&
+		} else if (_activeDialog == nullptr && _talkVisible && (_talkDialog != nullptr || _talkRefusal) &&
 				_vm->getMouse()->getLeftButton() == kButtonReleased) {
 			// The original lets a click cut off the current subtitle/voice,
 			// including TALK commands with the '+' (non-waiting) flag.
@@ -2197,8 +2276,12 @@ bool Scene::run() {
 						if (tryTarget(i->_value->getId()))
 							handled = true;
 					}
-					if (!handled && !targetHit)
-						inventory->stowHeldItem();
+					if (!handled) {
+						if (targetHit)
+							triggerItemRefusal();
+						else
+							inventory->stowHeldItem();
+					}
 				} else {
 					bool clicked = false;
 					Common::Point mousePos = sceneMousePos;
@@ -2287,6 +2370,15 @@ bool Scene::run() {
 		_activeFilm->draw(graphics);
 
 	drawUI();
+
+	// Original 0x42cc3f: while a held item is over a scene target, draw the
+	// RAMKA.BM frame centered on the hardware cursor (raw mouse - (24, 20)).
+	if (mouse->getCursor() == kCursorItem && mouse->isCursorTarget() &&
+			mouse->isModeSwitchEnabled() && _activeFilm == nullptr &&
+			mouse->getItemFrameSurface() != nullptr) {
+		const Common::Point raw = mouse->getRawPosition();
+		graphics->drawTransparent(*mouse->getItemFrameSurface(), Common::Point(raw.x - 24, raw.y - 20));
+	}
 
 	return true;
 }

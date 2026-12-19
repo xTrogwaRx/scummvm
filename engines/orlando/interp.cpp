@@ -1333,7 +1333,7 @@ bool ScriptInterpreter::cmdReactiveSelf(const MacroCommand &cmd) {
 
 namespace {
 
-void playJackInsertion(OrlandoEngine *vm, const Common::String &name) {
+void playJackInsertion(OrlandoEngine *vm, const Common::String &name, bool flip = false) {
 	Scene *scene = vm->getScene();
 	Jack *jack = vm->getJack();
 	if (scene == nullptr || jack == nullptr)
@@ -1345,7 +1345,7 @@ void playJackInsertion(OrlandoEngine *vm, const Common::String &name) {
 		return;
 	}
 	jack->setInsertion(ins);
-	ins->init(true, false, vm->getTotalPlayTime(), jack);
+	ins->init(true, flip, vm->getTotalPlayTime(), jack);
 	scene->zSort(jack);
 }
 
@@ -1413,13 +1413,21 @@ bool ScriptInterpreter::cmdGive(const MacroCommand &cmd) {
 	// Original treats any value other than 0/1/2 as OPUSZCZA.
 	if (mode < 0 || mode > 3)
 		mode = 3;
-	playJackInsertion(_vm, giveInsertionName(_vm, mode));
+	int dir = 0, sign = 1;
+	if (Jack *jack = _vm->getJack())
+		jack->getOriginalFacing(dir, sign);
+	// Original FUN_00403110 receives DAT_00503780 (the facing sign) and
+	// mirrors the global insertion when Jack faces the opposite way (R/RD/LU).
+	playJackInsertion(_vm, giveInsertionName(_vm, mode), sign < 0);
 	return true;
 }
 
 bool ScriptInterpreter::cmdPickup(const MacroCommand &cmd) {
 	int phase = (cmd.args.size() > 1) ? toInt(cmd.args[1]) : 0;
-	playJackInsertion(_vm, pickupInsertionName(_vm, phase));
+	int dir = 0, sign = 1;
+	if (Jack *jack = _vm->getJack())
+		jack->getOriginalFacing(dir, sign);
+	playJackInsertion(_vm, pickupInsertionName(_vm, phase), sign < 0);
 	return true;
 }
 

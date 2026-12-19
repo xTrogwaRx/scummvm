@@ -790,6 +790,12 @@ void Mouse::setItemCursorSurface(const Graphics::Surface *surface) {
 	_cursorVisualDirty = true;
 }
 
+const Graphics::Surface *Mouse::getItemFrameSurface() const {
+	if (_cursorFrames[kCursorItem].empty())
+		return nullptr;
+	return _cursorFrames[kCursorItem][0];
+}
+
 Common::Point Mouse::getPosition() const {
 	int offsetX, offsetY;
 	cursorScriptOffset(_cursor, offsetX, offsetY);

@@ -112,6 +112,9 @@ protected:
 	bool _leftMirrored;
 	int _dialogPressedOption;
 	uint32 _dialogSelectTime;
+	bool _talkRefusal;
+	Audio::SoundHandle _itemRefusalSound;
+	int _itemRefusalIndex;
 	Common::String _talkText;
 	int _talkColor;
 	uint16 _talkFaceFill;
@@ -229,6 +232,10 @@ protected:
 	bool canOpenInventory() const;
 	/** Returns true if an element/area under the cursor has a macro for the current cursor mode. */
 	bool hasCursorTarget(const Common::Point &pos);
+	/** Returns true if any area/person/element under the cursor is a scene target. */
+	bool hasAnySceneTarget(const Common::Point &pos) const;
+	/** Original FUN_00423f40: generic refusal when using an item on an invalid target. */
+	void triggerItemRefusal();
 	/** Applies HIDEFACEAT once the active talk cursor has finished. */
 	void updatePendingFaceHide();
 	/** Draws dialog faces and the current talk text. */

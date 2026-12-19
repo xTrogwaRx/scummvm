@@ -23,6 +23,7 @@
 #include "common/scummsys.h"
 
 #include "common/debug.h"
+#include "common/events.h"
 #include "common/file.h"
 #include "common/rect.h"
 #include "common/util.h"
@@ -480,7 +481,11 @@ bool Inventory::update(uint32 time, Scene *scene) {
 	static const CoatButton kButtonsC[4] = { { 417, 197 }, { 417, 248 }, { 416, 312 }, { 417, 365 } };
 	static const CoatButton kButtonsM[4] = { { 405, 211 }, { 407, 299 }, { 411, 393 }, { 319, 200 } };
 	const CoatButton *buttons = variantM ? kButtonsM : kButtonsC;
-	if (click) {
+	// Original checks the hidden coat buttons only while Left Ctrl is held
+	// (DIK_LCONTROL 0x1d at 0x43913b). Without Ctrl the same click falls
+	// through to the normal inventory grid handling.
+	const bool ctrlHeld = (_vm->getEventManager()->getModifierState() & Common::KBD_CTRL) != 0;
+	if (click && ctrlHeld) {
 		for (int i = 0; i < 4; i++) {
 			if (insideStrict(buttons[i].x - 4, buttons[i].y - 4, buttons[i].x + 4, buttons[i].y + 4, raw)) {
 				if (i == 0) {

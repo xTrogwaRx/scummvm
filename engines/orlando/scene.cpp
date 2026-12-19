@@ -2110,9 +2110,27 @@ bool Scene::run() {
 				_dialogSelectTime = 0;
 			}
 		} else if (!locked) {
-			if (_vm->getMouse()->getLeftButton() == kButtonReleased) {
+			const ButtonState leftButton = _vm->getMouse()->getLeftButton();
+			const Common::Point sceneMousePos = _vm->getMouse()->getPosition();
+			bool openedJackInventory = false;
+
+			// JACKISMENU (VARIABLE.ALL, toggled by the hidden coat button)
+			// makes clicking on Jack open the inventory. Original:
+			// FUN_00424860 resolves the target under the held left button
+			// and sets DAT_008fba80 when the target is JACK and
+			// JACKISMENU != 0; FUN_0042b660 then opens the inventory.
+			if (inventory != nullptr && _vm->getVariable("JACKISMENU") != 0 && canOpenInventory() &&
+					(leftButton == kButtonPressed || leftButton == kButtonReleased)) {
+				Jack *jack = _vm->getJack();
+				if (jack != nullptr && jack->hitTest(sceneMousePos)) {
+					inventory->open(this);
+					openedJackInventory = true;
+				}
+			}
+
+			if (!openedJackInventory && leftButton == kButtonReleased) {
 				bool clicked = false;
-				Common::Point mousePos = _vm->getMouse()->getPosition();
+				Common::Point mousePos = sceneMousePos;
 
 				// Check if mouse is over an element
 				for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {

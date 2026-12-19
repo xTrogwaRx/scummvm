@@ -35,7 +35,7 @@
 
 namespace Orlando {
 
-Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _window(nullptr), _ins(nullptr), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
+Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _lastDrawSurface(nullptr), _lastDrawPos(0, 0), _lastDrawScale(1.0f), _lastDrawFlipped(false), _window(nullptr), _ins(nullptr), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
 	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true), _shown(false) {
 }
 
@@ -263,6 +263,10 @@ void Person::drawAt(const PFrame &frame, bool flipped, const Vector2 &screenOffs
 	_lastDrawRect = Common::Rect((int)drawPos.x, (int)drawPos.y,
 		(int)drawPos.x + (int)(frame.surface->w * _scaleDraw),
 		(int)drawPos.y + (int)(frame.surface->h * _scaleDraw));
+	_lastDrawSurface = frame.surface;
+	_lastDrawPos = (Common::Point)drawPos;
+	_lastDrawScale = _scaleDraw;
+	_lastDrawFlipped = flipped;
 }
 
 void Person::walkTo(const Common::Point &dest, uint32 time, int dir) {
@@ -329,6 +333,30 @@ void Person::setDirection(int dir) {
 
 void Person::stay(int dir) {
 	_walk = Vector2(0, 0);
+}
+
+bool Person::hitTest(const Common::Point &pos) const {
+	if (!_shown || _lastDrawSurface == nullptr || _window == nullptr || !_window->isVisible())
+		return false;
+	if (_lastDrawSurface->format.bytesPerPixel != 2 || _lastDrawScale <= 0.0f)
+		return false;
+
+	const int destW = (int)(_lastDrawSurface->w * _lastDrawScale);
+	const int destH = (int)(_lastDrawSurface->h * _lastDrawScale);
+	const int destX = pos.x - _lastDrawPos.x;
+	const int destY = pos.y - _lastDrawPos.y;
+	if (destX < 0 || destY < 0 || destX >= destW || destY >= destH)
+		return false;
+
+	int srcX = (int)(destX / _lastDrawScale);
+	int srcY = (int)(destY / _lastDrawScale);
+	if (srcX < 0 || srcY < 0 || srcX >= _lastDrawSurface->w || srcY >= _lastDrawSurface->h)
+		return false;
+	if (_lastDrawFlipped)
+		srcX = _lastDrawSurface->w - 1 - srcX;
+
+	const uint16 *row = (const uint16 *)_lastDrawSurface->getPixels() + srcY * (_lastDrawSurface->pitch / 2);
+	return row[srcX] != 0;
 }
 
 bool Person::isOver(const Common::Point& pos) const {

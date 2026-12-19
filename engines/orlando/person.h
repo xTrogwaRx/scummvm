@@ -79,6 +79,10 @@ protected:
 	Vector2 _pos, _walk;
 	Common::Point _dest;
 	Common::Rect _lastDrawRect;
+	const Graphics::Surface *_lastDrawSurface;
+	Common::Point _lastDrawPos;
+	float _lastDrawScale;
+	bool _lastDrawFlipped;
 	Window *_window;
 	Insertion *_ins;
 	bool _flipped;
@@ -107,6 +111,8 @@ public:
 	bool getInsertionShadowOffset(float &dx, float &dy) const;
 	Common::Rect getDrawRect();
 	Common::Rect getLastDrawRect() const { return _lastDrawRect; }
+	/** Pixel-accurate hit test against the last drawn frame (transparent pixels do not hit). */
+	bool hitTest(const Common::Point &pos) const;
 	float getDrawScale() const { return _scaleDraw; }
 	float getShadowScale() const { return _shadowScale; }
 	bool hasShadow() const { return _shadowEnabled; }

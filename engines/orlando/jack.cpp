@@ -643,6 +643,32 @@ void Jack::walkTo(const Common::Point &dest, uint32 time, int dir) {
 		}
 	}
 
+	// Original FUN_00411450 early-out: if already within 15*scale px in X and
+	// 6*scale px in Y of the destination, snap to the exact destination and
+	// keep the current facing instead of starting a walk/turn. Without this
+	// a repeated WalkTo to the current position computes atan2(0,0), starts
+	// walking and moves Jack one extra step away.
+	if (dir == kDirectionNone) {
+		calcDrawScale();
+		const int dx = ABS((int)((float)dest.x - _pos.x));
+		const int dy = ABS((int)((float)dest.y - _pos.y));
+		if ((float)dx < 15.0f * _scaleDraw && (float)dy < 6.0f * _scaleDraw) {
+			_ins = nullptr;
+			_dest = dest;
+			_prevFacing = _flipped ? -1 : 1;
+			_walk = Vector2(0, 0);
+			_turning = false;
+			_turnEntries.clear();
+			_turnEntry = 0;
+			_turnCol = 0;
+			_turnUseIdleCounts = false;
+			_turnResumeWalk = false;
+			setPosition(Vector2((float)dest.x, (float)dest.y));
+			draw(_framesStay[_dir], _flipped);
+			return;
+		}
+	}
+
 	const bool wasActive = _turning || isWalking();
 	int oldDir = 0;
 	int oldSign = 1;

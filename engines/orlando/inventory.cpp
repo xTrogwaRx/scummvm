@@ -388,6 +388,12 @@ bool Inventory::update(uint32 time, Scene *scene) {
 		close(scene);
 		return false;
 	}
+	// Original 0x43a550: right mouse button also closes the inventory.
+	if (mouse->consumeRightClick()) {
+		mouse->suppressRightClick();
+		close(scene);
+		return false;
+	}
 
 	const Common::Point raw = mouse->getRawPosition();
 	const ButtonState left = mouse->getLeftButton();

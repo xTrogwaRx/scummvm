@@ -1989,8 +1989,19 @@ bool Scene::run() {
 
 	Inventory *inventory = _vm->getInventory();
 	if (inventory != nullptr && !inventory->isOpen()) {
-		if (_vm->consumeAction(OrlandoAction::Inventory) && canOpenInventory())
+		bool openRequested = _vm->consumeAction(OrlandoAction::Inventory);
+		Mouse *mouse = _vm->getMouse();
+		// Original 0x4385e4: right mouse button with a held item
+		// (cursor mode 5) also opens the inventory.
+		if (!openRequested && mouse != nullptr && mouse->getCursor() == kCursorItem)
+			openRequested = mouse->consumeRightClick();
+		if (openRequested && canOpenInventory()) {
 			inventory->open(this);
+			// Do not let the same right-button press close the screen
+			// immediately in Inventory::update on this frame.
+			if (mouse != nullptr)
+				mouse->consumeRightClick();
+		}
 	}
 	if (inventory != nullptr && inventory->isOpen()) {
 		const bool stillOpen = inventory->update(time, this);
@@ -2119,7 +2130,8 @@ bool Scene::run() {
 			// FUN_00424860 resolves the target under the held left button
 			// and sets DAT_008fba80 when the target is JACK and
 			// JACKISMENU != 0; FUN_0042b660 then opens the inventory.
-			if (inventory != nullptr && _vm->getVariable("JACKISMENU") != 0 && canOpenInventory() &&
+			if (inventory != nullptr && !inventory->isHolding() && _vm->getVariable("JACKISMENU") != 0 &&
+					canOpenInventory() &&
 					(leftButton == kButtonPressed || leftButton == kButtonReleased)) {
 				Jack *jack = _vm->getJack();
 				if (jack != nullptr && jack->hitTest(sceneMousePos)) {
@@ -2129,33 +2141,93 @@ bool Scene::run() {
 			}
 
 			if (!openedJackInventory && leftButton == kButtonReleased) {
-				bool clicked = false;
-				Common::Point mousePos = sceneMousePos;
+				if (inventory != nullptr && inventory->isHolding()) {
+					// Original held-item click handling: areas first
+					// (FUN_00424330), then sprite objects/persons
+					// (FUN_00424860). Each target first tries "<item>-<id>",
+					// then the default "PIERDOLA-<id>" macro. If no active
+					// target is hit at all, FUN_00419b30 stows the item back
+					// into the inventory (0x4300be).
+					const Common::String heldName = inventory->getHeldName();
+					bool handled = false;
+					bool targetHit = false;
+					auto tryTarget = [&](const Common::String &targetId) -> bool {
+						Common::String macroName = heldName + "-" + targetId;
+						if (getMacro(macroName) != nullptr) {
+							activateMacro(macroName);
+							return true;
+						}
+						macroName = "PIERDOLA-" + targetId;
+						if (getMacro(macroName) != nullptr) {
+							activateMacro(macroName);
+							return true;
+						}
+						return false;
+					};
 
-				// Check if mouse is over an element
-				for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
-					if (i->_value->contains(mousePos)) {
-						clicked = true;
-						activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
-						break;
+					for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin();
+							i != _areas.end() && !handled; ++i) {
+						if (!i->_value->contains(sceneMousePos))
+							continue;
+						targetHit = true;
+						if (tryTarget(i->_value->getId()))
+							handled = true;
 					}
-				}
-
-				// Check if the mouse is over an area
-				for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
-					if (i->_value->contains(mousePos)) {
-						clicked = true;
-						activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
-						break;
+					for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin();
+							i != _persons.end() && !handled; ++i) {
+						if (!i->_value->hitTest(sceneMousePos))
+							continue;
+						targetHit = true;
+						if (tryTarget(i->_key))
+							handled = true;
 					}
-				}
+					if (!handled) {
+						Jack *jack = _vm->getJack();
+						if (jack != nullptr && jack->hitTest(sceneMousePos)) {
+							targetHit = true;
+							if (tryTarget("JACK"))
+								handled = true;
+						}
+					}
+					for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin();
+							i != _elements.end() && !handled; ++i) {
+						if (!i->_value->contains(sceneMousePos))
+							continue;
+						targetHit = true;
+						if (tryTarget(i->_value->getId()))
+							handled = true;
+					}
+					if (!handled && !targetHit)
+						inventory->stowHeldItem();
+				} else {
+					bool clicked = false;
+					Common::Point mousePos = sceneMousePos;
 
-				// Check if mouse is over a walk region
-				if (!clicked && _vm->getMouse()->getCursor() == kCursorPointer) {
-					for (Common::Array<Triangle>::const_iterator i = _walkRegions.begin(); i != _walkRegions.end(); ++i) {
-						if (i->contains(mousePos)) {
-							_vm->getJack()->walkTo(_vm->getMouse()->getPosition(), time);
+					// Check if mouse is over an element
+					for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+						if (i->_value->contains(mousePos)) {
+							clicked = true;
+							activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
 							break;
+						}
+					}
+
+					// Check if the mouse is over an area
+					for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
+						if (i->_value->contains(mousePos)) {
+							clicked = true;
+							activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
+							break;
+						}
+					}
+
+					// Check if mouse is over a walk region
+					if (!clicked && _vm->getMouse()->getCursor() == kCursorPointer) {
+						for (Common::Array<Triangle>::const_iterator i = _walkRegions.begin(); i != _walkRegions.end(); ++i) {
+							if (i->contains(mousePos)) {
+								_vm->getJack()->walkTo(_vm->getMouse()->getPosition(), time);
+								break;
+							}
 						}
 					}
 				}

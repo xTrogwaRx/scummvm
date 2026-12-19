@@ -75,6 +75,8 @@ class Mouse {
 	bool _modeSwitchEnabled;
 	bool _escapePressed;
 	bool _suppressLeftClick;
+	bool _rightClickPending;
+	bool _suppressRightClick;
 	Common::Array<Graphics::Surface *> _cursorFrames[kCursorModes];
 
 	// Cursor frame animations (original FUN_00425670 state).
@@ -136,6 +138,10 @@ public:
 	void setEscapePressed() { _escapePressed = true; }
 	/** Prevents the current left-button click from reaching the scene. */
 	void suppressLeftClick();
+	/** Consumes the right-button press edge from this frame (if any). */
+	bool consumeRightClick();
+	/** Prevents the current right-button press from reaching the scene/bullet menu. */
+	void suppressRightClick();
 	/**
 	 * Gets the current mouse position.
 	 * @return Position in screen coordinates.

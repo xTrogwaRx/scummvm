@@ -79,7 +79,7 @@ static void cursorScriptOffset(CursorMode mode, int &offsetX, int &offsetY) {
 } // End of anonymous namespace
 
 Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer), _lastNonItemCursor(kCursorPointer), _modeSwitchEnabled(true),
-		_escapePressed(false), _suppressLeftClick(false),
+		_escapePressed(false), _suppressLeftClick(false), _rightClickPending(false), _suppressRightClick(false),
 		_pointerFrame(4), _pointerDir(1), _examineFrame(9), _examineDir(1), _actionFrame(0), _actionCounter(0), _lastMouseX(0),
 		_cursorAnimTimer(2), _cursorAnimAccumulator(0), _cursorAnimLastTime(0), _cursorTarget(false),
 		_renderedMode(kCursorPointer), _lastRenderedSurface(nullptr), _transitionActive(false), _transitionScale(1.0f), _transitionStep(-0.08f),
@@ -593,6 +593,7 @@ bool Mouse::initialize() {
 
 void Mouse::reset() {
 	_escapePressed = false;
+	_rightClickPending = false;
 	if (_leftButton == kButtonReleased)
 		_leftButton = kButtonNormal;
 	if (_rightButton == kButtonReleased)
@@ -614,10 +615,17 @@ void Mouse::onEvent(const Common::Event &event) {
 		}
 		break;
 	case Common::EVENT_RBUTTONDOWN:
+		_suppressRightClick = false;
 		_rightButton = kButtonPressed;
+		_rightClickPending = true;
 		break;
 	case Common::EVENT_RBUTTONUP:
-		_rightButton = kButtonReleased;
+		if (_suppressRightClick) {
+			_suppressRightClick = false;
+			_rightButton = kButtonNormal;
+		} else {
+			_rightButton = kButtonReleased;
+		}
 		break;
 	default:
 		break;
@@ -755,6 +763,20 @@ void Mouse::drawBulletMenu(GraphicsManager *graphics) const {
 void Mouse::suppressLeftClick() {
 	if (_leftButton == kButtonPressed || _leftButton == kButtonReleased)
 		_suppressLeftClick = true;
+}
+
+bool Mouse::consumeRightClick() {
+	const bool clicked = _rightClickPending;
+	_rightClickPending = false;
+	return clicked;
+}
+
+void Mouse::suppressRightClick() {
+	if (_rightButton == kButtonPressed || _rightButton == kButtonReleased) {
+		_suppressRightClick = true;
+		_rightButton = kButtonNormal;
+	}
+	_rightClickPending = false;
 }
 
 Common::Point Mouse::getRawPosition() const {

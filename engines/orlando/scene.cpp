@@ -377,7 +377,8 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 
 	// Jack uses his dedicated directional/rotation mask selection and
 	// direction-dependent anchor tables from FUN_00427ab0 instead of the
-	// generic CIEN1 person shadow (which also uses 55/14 and the 0.7 scale).
+	// generic CIEN1 person shadow.
+	float genericScale = shadowScale;
 	if (id == "JACK" && state.customSurface == nullptr) {
 		Jack *jack = _vm->getJack();
 		Jack::ShadowMask jackMask;
@@ -388,12 +389,18 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 			graphics->drawShadow(*jackMask.surface, topLeft, shadowScale, drawMode, &clip, jackMask.flipped);
 			return;
 		}
+		// FUN_00427ab0 normal branch (MINSHADOW/MAXSHADOW inactive) uses
+		// CIEN1 for Jack insertions, scaled by DAT_00503700 * 0.7 (0x4f6e68)
+		// when DAT_006a29d0 == 0. The separate fade branches do not apply
+		// this 0.7 factor.
+		if (getShadowSurface(state) == _shadowSurface && !state.minActive && !state.maxActive)
+			genericScale = MIN(shadowScale * 0.7f, 0.99f);
 	}
 
 	const Common::Point topLeft(
-		(int)((float)anchorX - 55.0f * shadowScale),
-		(int)((float)anchorY - 14.0f * shadowScale));
-	graphics->drawShadow(*getShadowSurface(state), topLeft, shadowScale, drawMode, &clip);
+		(int)((float)anchorX - 55.0f * genericScale),
+		(int)((float)anchorY - 14.0f * genericScale));
+	graphics->drawShadow(*getShadowSurface(state), topLeft, genericScale, drawMode, &clip);
 }
 
 void Scene::setShadow(const Common::String &id, int mode) {

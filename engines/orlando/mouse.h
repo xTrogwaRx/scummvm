@@ -71,8 +71,10 @@ class Mouse {
 	OrlandoEngine *_vm;
 	ButtonState _leftButton, _rightButton;
 	CursorMode _cursor;
+	CursorMode _lastNonItemCursor;
 	bool _modeSwitchEnabled;
 	bool _escapePressed;
+	bool _suppressLeftClick;
 	Common::Array<Graphics::Surface *> _cursorFrames[kCursorModes];
 
 	// Cursor frame animations (original FUN_00425670 state).
@@ -132,6 +134,8 @@ public:
 	void onEvent(const Common::Event &event);
 	/** Marks the Cancel/Skip action as pressed for the current frame. */
 	void setEscapePressed() { _escapePressed = true; }
+	/** Prevents the current left-button click from reaching the scene. */
+	void suppressLeftClick();
 	/**
 	 * Gets the current mouse position.
 	 * @return Position in screen coordinates.
@@ -157,9 +161,13 @@ public:
 	void setVisible(bool visible) const;
 
 	CursorMode getCursor() const { return _cursor; }
+	/** Last non-held-item cursor mode (original DAT_008fbafa). */
+	CursorMode getLastNonItemCursor() const { return _lastNonItemCursor; }
 
 	void setCursor(CursorMode mode) {
 		if (_cursor != mode) {
+			if (mode != kCursorItem)
+				_lastNonItemCursor = mode;
 			_cursor = mode;
 			_cursorVisualDirty = true;
 		}

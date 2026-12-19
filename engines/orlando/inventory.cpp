@@ -329,7 +329,10 @@ void Inventory::open(Scene *scene) {
 
 	_open = true;
 	Mouse *mouse = _vm->getMouse();
-	_savedCursor = (int)mouse->getCursor();
+	// Original saves DAT_008fbafa (the last non-item cursor mode), so closing
+	// the inventory never restores the held-item mode when the item was put
+	// back into a slot.
+	_savedCursor = (int)mouse->getLastNonItemCursor();
 	_leftWasDown = (mouse->getLeftButton() == kButtonPressed);
 	_clickConsumed = _leftWasDown;
 	_nextScrollRepeat = 0;
@@ -356,6 +359,7 @@ void Inventory::close(Scene *scene) {
 		return;
 
 	Mouse *mouse = _vm->getMouse();
+	mouse->suppressLeftClick();
 	if (!_holding) {
 		CursorMode saved = (CursorMode)_savedCursor;
 		if (saved == kCursorTake)

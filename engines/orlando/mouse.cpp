@@ -78,8 +78,8 @@ static void cursorScriptOffset(CursorMode mode, int &offsetX, int &offsetY) {
 
 } // End of anonymous namespace
 
-Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer), _modeSwitchEnabled(true),
-		_escapePressed(false),
+Mouse::Mouse(OrlandoEngine *vm) : _vm(vm), _leftButton(kButtonNormal), _rightButton(kButtonNormal), _cursor(kCursorPointer), _lastNonItemCursor(kCursorPointer), _modeSwitchEnabled(true),
+		_escapePressed(false), _suppressLeftClick(false),
 		_pointerFrame(4), _pointerDir(1), _examineFrame(9), _examineDir(1), _actionFrame(0), _actionCounter(0), _lastMouseX(0),
 		_cursorAnimTimer(2), _cursorAnimAccumulator(0), _cursorAnimLastTime(0), _cursorTarget(false),
 		_renderedMode(kCursorPointer), _lastRenderedSurface(nullptr), _transitionActive(false), _transitionScale(1.0f), _transitionStep(-0.08f),
@@ -602,10 +602,16 @@ void Mouse::reset() {
 void Mouse::onEvent(const Common::Event &event) {
 	switch (event.type) {
 	case Common::EVENT_LBUTTONDOWN:
+		_suppressLeftClick = false;
 		_leftButton = kButtonPressed;
 		break;
 	case Common::EVENT_LBUTTONUP:
-		_leftButton = kButtonReleased;
+		if (_suppressLeftClick) {
+			_suppressLeftClick = false;
+			_leftButton = kButtonNormal;
+		} else {
+			_leftButton = kButtonReleased;
+		}
 		break;
 	case Common::EVENT_RBUTTONDOWN:
 		_rightButton = kButtonPressed;
@@ -744,6 +750,11 @@ void Mouse::drawBulletMenu(GraphicsManager *graphics) const {
 		const Common::Point iconPos(_bulletMenuPos.x + kBulletIconX[mode], _bulletMenuPos.y + kBulletIconY[mode]);
 		graphics->drawTransparent(*_bulletIcons[variant][mode], iconPos);
 	}
+}
+
+void Mouse::suppressLeftClick() {
+	if (_leftButton == kButtonPressed || _leftButton == kButtonReleased)
+		_suppressLeftClick = true;
 }
 
 Common::Point Mouse::getRawPosition() const {

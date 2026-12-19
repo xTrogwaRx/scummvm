@@ -137,40 +137,47 @@ void Person::setFrame(int frame, int mode) {
 }
 
 void Person::update(uint32 time, Scene *scene) {
-	const int kMaxCatchUpSteps = 3;
-	const uint32 delay = _delay ? _delay : 1;
-	int steps = 0;
+	// Original FUN_0042b660 skips the regular person update while an
+	// insertion is active (0x433d51..0x433d79): a still-walking NPC stops
+	// advancing so the insertion frames stay at the scripted SETPOSITION.
+	// This matters in SC023, where JWK is still finishing WalkTo when
+	// INIT starts its door-entry insertion.
+	if (_ins == nullptr) {
+		const int kMaxCatchUpSteps = 3;
+		const uint32 delay = _delay ? _delay : 1;
+		int steps = 0;
 
-	while (isWalking() && time >= _time + delay && steps < kMaxCatchUpSteps) {
-		_time += delay;
-		_curFrame = wrap(_curFrame + _dirWalk, 0, (int)_framesWalk[_dir].size());
+		while (isWalking() && time >= _time + delay && steps < kMaxCatchUpSteps) {
+			_time += delay;
+			_curFrame = wrap(_curFrame + _dirWalk, 0, (int)_framesWalk[_dir].size());
 
-		for (Common::Array<WalkEffect>::const_iterator i = _walkEffects.begin(); i != _walkEffects.end(); ++i) {
-			if (i->frame == _curFrame && i->left + i->right > 0)
-				scene->playEffect(i->sound, i->left, i->right);
+			for (Common::Array<WalkEffect>::const_iterator i = _walkEffects.begin(); i != _walkEffects.end(); ++i) {
+				if (i->frame == _curFrame && i->left + i->right > 0)
+					scene->playEffect(i->sound, i->left, i->right);
+			}
+
+			// The original checks arrival before moving, clears the walking
+			// flag, but still applies the velocity and draws this frame once
+			// more (FUN_0042b660). Stopping before that last step leaves the
+			// person 4 px short for OLDLADY and leaves both sprite and shadow
+			// at the wrong position relative to the scene.
+			const bool arrived = ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5;
+			setPosition(_pos + _walk * _scaleDraw);
+			draw(_framesWalk[_dir][_curFrame], _flipped);
+			// The original draws the new frame first and then runs the overlap
+			// based priority check on the freshly drawn rectangle.
+			scene->zSort(this);
+			if (arrived)
+				stay();
+			steps++;
 		}
 
-		// The original checks arrival before moving, clears the walking
-		// flag, but still applies the velocity and draws this frame once
-		// more (FUN_0042b660). Stopping before that last step leaves the
-		// person 4 px short for OLDLADY and leaves both sprite and shadow
-		// at the wrong position relative to the scene.
-		const bool arrived = ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5;
-		setPosition(_pos + _walk * _scaleDraw);
-		draw(_framesWalk[_dir][_curFrame], _flipped);
-		// The original draws the new frame first and then runs the overlap
-		// based priority check on the freshly drawn rectangle.
-		scene->zSort(this);
-		if (arrived)
-			stay();
-		steps++;
+		// If we are still behind after the catch-up limit, drop the remaining
+		// backlog. Those frames would be skipped anyway, and keeping the backlog
+		// would make the animation play in slow motion after a long stall.
+		if (isWalking() && time >= _time + delay)
+			_time = (time > delay) ? time - delay : 0;
 	}
-
-	// If we are still behind after the catch-up limit, drop the remaining
-	// backlog. Those frames would be skipped anyway, and keeping the backlog
-	// would make the animation play in slow motion after a long stall.
-	if (isWalking() && time >= _time + delay)
-		_time = (time > delay) ? time - delay : 0;
 
 	if (_ins != nullptr) {
 		// The insertion loop in FUN_0042b660 also runs the priority check

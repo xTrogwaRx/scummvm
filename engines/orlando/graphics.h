@@ -104,7 +104,7 @@ public:
 	 * destination through the selected shadow palette bank.
 	 */
 	void drawShadow(const Graphics::Surface &mask, const Common::Point &pos, float scale, int mode,
-		const Common::Rect *clip = nullptr);
+		const Common::Rect *clip = nullptr, bool flipped = false);
 	/** Starts drawing text and faces into the unlit UI overlay. */
 	void beginUI() { _uiActive = true; }
 	/** Finishes drawing the UI overlay. */

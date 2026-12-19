@@ -374,6 +374,22 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 	// applied in the PCS/fade-scaled shadow space.
 	const int anchorX = (int)((float)pos.x + state.shiftX * shiftScale);
 	const int anchorY = (int)((float)pos.y + state.shiftY * shiftScale);
+
+	// Jack uses his dedicated directional/rotation mask selection and
+	// direction-dependent anchor tables from FUN_00427ab0 instead of the
+	// generic CIEN1 person shadow (which also uses 55/14 and the 0.7 scale).
+	if (id == "JACK" && state.customSurface == nullptr) {
+		Jack *jack = _vm->getJack();
+		Jack::ShadowMask jackMask;
+		if (jack != nullptr && jack->getShadowMask(jackMask)) {
+			const Common::Point topLeft(
+				(int)((float)anchorX + jackMask.offsetX - jackMask.anchorX * shadowScale),
+				(int)((float)anchorY + jackMask.offsetY - jackMask.anchorY * shadowScale));
+			graphics->drawShadow(*jackMask.surface, topLeft, shadowScale, drawMode, &clip, jackMask.flipped);
+			return;
+		}
+	}
+
 	const Common::Point topLeft(
 		(int)((float)anchorX - 55.0f * shadowScale),
 		(int)((float)anchorY - 14.0f * shadowScale));

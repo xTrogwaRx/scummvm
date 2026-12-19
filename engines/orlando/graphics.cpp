@@ -138,7 +138,7 @@ bool GraphicsManager::setupScreen() {
 }
 
 void GraphicsManager::drawShadow(const Graphics::Surface &mask, const Common::Point &pos, float scale, int mode,
-		const Common::Rect *clip) {
+		const Common::Rect *clip, bool flipped) {
 	if (_screenBuffer == nullptr || scale <= 0.0f || mode < 0 || mode >= ARRAYSIZE(kShadowPalette))
 		return;
 
@@ -167,7 +167,9 @@ void GraphicsManager::drawShadow(const Graphics::Surface &mask, const Common::Po
 				continue;
 			if (clip != nullptr && !clip->contains(dx, dy))
 				continue;
-			const int sx = (int)(x / scale);
+			int sx = (int)(x / scale);
+			if (flipped)
+				sx = mask.w - 1 - sx;
 			if (sx < 0 || sx >= mask.w)
 				continue;
 			if (src[sy * srcPitch + sx] == 0)

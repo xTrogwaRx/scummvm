@@ -102,15 +102,119 @@ static void freeFrames(Common::Array<PFrame> &frames) {
 	}
 }
 
+// Original FUN_00427ab0 anchor tables 0x503748/0x50375c (walking frames),
+// 0x503750/0x503764 (standing/static frames), indexed by the canonical
+// direction returned by FUN_0047dd00(dir, sign).
+static const int kShadowAnchorWalkX[8] = { 48, 60, 60, 40, 50, 60, 60, 45 };
+static const int kShadowAnchorWalkY[8] = { 20, 15, 15, 25, 19, 23, 15, 21 };
+static const int kShadowAnchorStaticX[8] = { 48, 55, 60, 42, 50, 65, 60, 55 };
+static const int kShadowAnchorStaticY[8] = { 25, 20, 15, 22, 30, 23, 15, 20 };
+
+// SHROT turn animation uses canonical index 0 and the static anchor table.
+static const int kShadowRotAnchorX = 48;
+static const int kShadowRotAnchorY = 25;
+// 0x503763 + turnGroup (groups 13..20).
+static const int kShadowRotOffsetY[8] = { 0, 0, 10, 12, 12, 10, 0, 0 };
+
+// 0x5033c8 / 0x503478: per-subframe offsets for walking-turn groups 0..10
+// (the columns beyond the group's frame count are unused zeros).
+static const int kShadowTurnX[11][8] = {
+	{ -7, -18, -35, -47, 0, 0, 0, 0 },
+	{ -8, -16, -30, -36, 0, 0, 0, 0 },
+	{ 2, 4, 7, 10, 0, 0, 0, 0 },
+	{ 10, 20, 30, 40, 0, 0, 0, 0 },
+	{ 10, 20, 30, 40, 0, 0, 0, 0 },
+	{ 6, 12, 18, 22, 0, 0, 0, 0 },
+	{ -4, -9, -17, -22, 0, 0, 0, 0 },
+	{ -9, -18, -25, -30, 0, 0, 0, 0 },
+	{ 15, 20, 44, 55, 75, 85, 80, 75 },
+	{ -5, -10, -18, -22, -30, -38, -45, -50 },
+	{ 5, 10, 18, 22, 30, 38, 45, 50 }
+};
+static const int kShadowTurnY[11][8] = {
+	{ 0, 0, 0, 0, 0, 0, 0, 0 },
+	{ 1, 3, 5, 7, 0, 0, 0, 0 },
+	{ 5, 10, 15, 20, 0, 0, 0, 0 },
+	{ 2, 4, 6, 8, 0, 0, 0, 0 },
+	{ -1, -2, -3, -4, 0, 0, 0, 0 },
+	{ -5, -10, -10, -15, 0, 0, 0, 0 },
+	{ -4, -8, -12, -14, 0, 0, 0, 0 },
+	{ -3, -6, -8, -10, 0, 0, 0, 0 },
+	{ 0, -1, -2, -2, -2, -2, -2, -1 },
+	{ 0, -8, -15, -22, -27, -20, -17, -10 },
+	{ 8, 14, 18, 23, 25, 19, 11, 5 }
+};
+
+static const char *const kShadowDirectionPrefixes[5] = {
+	"SH_FR", "SH_PR", "SH_BA", "SHSFR", "SHSBA"
+};
+
+// FUN_0047dd00(dir, sign): normalize the original 0..4 direction plus sign
+// into the 0..7 canonical index used by the shadow anchor tables.
+static int canonicalShadowDirection(int dir, int sign) {
+	switch (dir * sign) {
+	case -4: return 3;
+	case -3: return 7;
+	case -2: return 0;
+	case -1: return 6;
+	case 0:  return 0;
+	case 1:  return 2;
+	case 2:  return 4;
+	case 3:  return 1;
+	case 4:  return 5;
+	default: return 0;
+	}
+}
+
 } // End of anonymous namespace
 
 Jack::Jack(OrlandoEngine *vm) : Person("JACK"), _vm(vm), _turnEntry(0), _turnCol(0), _turning(false), _turnUseIdleCounts(false), _turnResumeWalk(false) {
+	for (int dir = 0; dir < 5; dir++) {
+		for (int frame = 0; frame < 12; frame++)
+			_shadowWalk[dir][frame] = nullptr;
+	}
+	for (int i = 0; i < 17; i++)
+		_shadowRot[i] = nullptr;
 }
 
 Jack::~Jack() {
+	for (int dir = 0; dir < 5; dir++) {
+		for (int frame = 0; frame < 12; frame++)
+			freeShadowFrame(_shadowWalk[dir][frame]);
+	}
+	for (int i = 0; i < 17; i++)
+		freeShadowFrame(_shadowRot[i]);
 	freeFrames(_framesRot);
 	for (Common::Array< Common::Array<PFrame> >::iterator i = _turnGroups.begin(); i != _turnGroups.end(); ++i)
 		freeFrames(*i);
+}
+
+void Jack::freeShadowFrame(Graphics::Surface *&surface) {
+	if (surface != nullptr) {
+		surface->free();
+		delete surface;
+		surface = nullptr;
+	}
+}
+
+void Jack::loadShadowFrames() {
+	ResourceManager *resources = _vm->getResourceManager();
+	GraphicsManager *graphics = _vm->getGraphicsManager();
+
+	for (int dir = 0; dir < 5; dir++) {
+		for (int frame = 0; frame < 12; frame++) {
+			freeShadowFrame(_shadowWalk[dir][frame]);
+			Common::String name = Common::String::format("%s%02d.PBM", kShadowDirectionPrefixes[dir], frame + 1);
+			if (Common::File *file = resources->loadResourceFile(name, true))
+				_shadowWalk[dir][frame] = graphics->loadPaletteBitmap(file);
+		}
+	}
+	for (int i = 0; i < 17; i++) {
+		freeShadowFrame(_shadowRot[i]);
+		Common::String name = Common::String::format("SHROT%02d.PBM", i + 1);
+		if (Common::File *file = resources->loadResourceFile(name, true))
+			_shadowRot[i] = graphics->loadPaletteBitmap(file);
+	}
 }
 
 Common::Array<PFrame> Jack::loadAnimation(const char *id, const int frames) {
@@ -214,6 +318,7 @@ bool Jack::initialize() {
 	_framesStay[kDirectionNE] = { s = loadFrame("SSST2"), 46, s->w - 46, 260 };
 
 	loadTurnFrames();
+	loadShadowFrames();
 	return true;
 }
 
@@ -759,6 +864,96 @@ bool Jack::lookTo(const Common::Point &target, uint32 time) {
 	// FUN_00415090 branch as ROTATETO, but has no DAT_0085cd8a check and
 	// does not set the waiting flag in FUN_0041a2c0 (it completes at once).
 	return turnToward(target, time, false);
+}
+
+bool Jack::getShadowMask(ShadowMask &mask) {
+	mask.surface = nullptr;
+	mask.anchorX = 0;
+	mask.anchorY = 0;
+	mask.offsetX = 0.0f;
+	mask.offsetY = 0.0f;
+	mask.flipped = false;
+
+	int dir = 0;
+	int sign = 1;
+	getOriginalFacing(dir, sign);
+
+	if (_turning && _turnEntry < _turnEntries.size()) {
+		const TurnEntry &entry = _turnEntries[_turnEntry];
+		const int group = entry.group;
+		const int col = _turnCol;
+
+		if (group >= 13 && group <= 20) {
+			if (col < 0 || col > 3)
+				return false;
+			const int frameIndex = kRotGroupFrames[group - 13][col];
+			if (frameIndex < 0 || frameIndex >= 17 || _shadowRot[frameIndex] == nullptr)
+				return false;
+			calcDrawScale();
+			mask.surface = _shadowRot[frameIndex];
+			mask.anchorX = kShadowRotAnchorX;
+			mask.anchorY = kShadowRotAnchorY;
+			mask.offsetY = kShadowRotOffsetY[group - 13] * _scaleDraw;
+			// Original ROTP draw call passes param3 = +1 when DAT_007c483e == 1
+			// and -1 otherwise; FUN_0046dda0 mirrors the mask for negative sign.
+			mask.flipped = (entry.flip != 1);
+			return true;
+		}
+
+		if (group >= 0 && group <= 10) {
+			if (col < 0 || col > 7 || dir < 0 || dir > 4)
+				return false;
+			const int frame = (group == 8) ? 6 : 3;
+			const int canonical = canonicalShadowDirection(dir, sign);
+			if (_shadowWalk[dir][frame] == nullptr)
+				return false;
+			calcDrawScale();
+			mask.surface = _shadowWalk[dir][frame];
+			mask.anchorX = kShadowAnchorStaticX[canonical];
+			mask.anchorY = kShadowAnchorStaticY[canonical];
+			// DAT_007c483e controls the x offset sign; DAT_00503780 still
+			// controls the mask mirroring passed as param3 to FUN_00427ab0.
+			const int offsetSign = (entry.flip == 1) ? 1 : -1;
+			mask.offsetX = offsetSign * kShadowTurnX[group][col] * _scaleDraw;
+			mask.offsetY = kShadowTurnY[group][col] * _scaleDraw;
+			mask.flipped = (sign < 0);
+			return true;
+		}
+		return false;
+	}
+
+	// Jack insertions keep their existing insertion-shadow path.
+	if (_ins != nullptr)
+		return false;
+
+	if (dir < 0 || dir > 4)
+		return false;
+	const int canonical = canonicalShadowDirection(dir, sign);
+
+	if (isWalking()) {
+		int frame = _curFrame;
+		if (frame < 0)
+			frame = 0;
+		if (frame > 11)
+			frame = 11;
+		if (_shadowWalk[dir][frame] == nullptr)
+			return false;
+		mask.surface = _shadowWalk[dir][frame];
+		mask.anchorX = kShadowAnchorWalkX[canonical];
+		mask.anchorY = kShadowAnchorWalkY[canonical];
+		mask.flipped = (sign < 0);
+		return true;
+	}
+
+	// Standing/stay pose uses shadow frame 3 from the direction set and the
+	// static anchor table (original FUN_00414680/FUN_00415090/FUN_00415900).
+	if (_shadowWalk[dir][3] == nullptr)
+		return false;
+	mask.surface = _shadowWalk[dir][3];
+	mask.anchorX = kShadowAnchorStaticX[canonical];
+	mask.anchorY = kShadowAnchorStaticY[canonical];
+	mask.flipped = (sign < 0);
+	return true;
 }
 
 void Jack::stay(int dir) {

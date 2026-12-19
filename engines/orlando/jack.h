@@ -59,6 +59,14 @@ class Jack : public Person {
 	bool _turnUseIdleCounts;
 	bool _turnResumeWalk;
 
+	// Directional walking/stay shadow masks (SH_FR/SH_PR/SH_BA/SHSFR/SHSBA,
+	// 12 frames each) and rotation masks SHROT01..17, loaded from RESOURCE.PAK
+	// like the original startup loader (DAT_0085a450 / DAT_007cce18 tables).
+	Graphics::Surface *_shadowWalk[5][12];
+	Graphics::Surface *_shadowRot[17];
+	void loadShadowFrames();
+	void freeShadowFrame(Graphics::Surface *&surface);
+
 	Common::Array<PFrame> loadAnimation(const char *id, const int frames);
 	Graphics::Surface *loadFrame(const char *id);
 	void loadTurnFrames();
@@ -86,6 +94,23 @@ public:
 	void walkTo(const Common::Point &dest, uint32 time, int dir = kDirectionNone) override;
 	/** Returns the original 0..4 facing direction and facing sign. */
 	void getOriginalFacing(int &dir, int &sign) const;
+	/** Jack-specific mask, anchor and per-frame offset for the current pose. */
+	struct ShadowMask {
+		const Graphics::Surface *surface;
+		int anchorX;
+		int anchorY;
+		float offsetX;
+		float offsetY;
+		bool flipped;
+	};
+	/**
+	 * Original FUN_00427ab0 mask selection: SH_*[direction][frame] for
+	 * standing/walking/walking-turn frames, SHROT[group][col] for ROTP/ROTW
+	 * groups 13..20, with direction-dependent anchor tables. Returns false
+	 * while a Jack insertion is active so the caller can use the generic
+	 * insertion shadow path.
+	 */
+	bool getShadowMask(ShadowMask &mask);
 	/** Implements ROTATETO: stop walking and turn in place toward target (returns true if a turn queue started). */
 	bool rotateTo(const Common::Point &target, uint32 time);
 	/**

@@ -147,16 +147,28 @@ bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float 
 		const Vector2 personPos = person->getPosition();
 		float insertDx = 0.0f;
 		float insertDy = 0.0f;
-		if (person->getInsertionShadowOffset(insertDx, insertDy)) {
+		const bool insertionShadow = person->getInsertionShadowOffset(insertDx, insertDy);
+		if (insertionShadow) {
 			pos = Common::Point((int)(personPos.x + insertDx), (int)(personPos.y + insertDy));
 			shiftScale = 0.0f;
 		} else {
 			pos = (Common::Point)personPos;
 			shiftScale = person->getDrawScale();
 		}
-		// FUN_00428ce0 uses DAT_008759e0 (the perspective scale at the
-		// object's Y) multiplied by the PCS shadow scale.
-		scale = person->getShadowScale() * person->getDrawScale();
+		if (insertionShadow) {
+			// The insertion block saves DAT_00503700 before scaling the
+			// insertion sprite and restores it before calling FUN_00427ab0.
+			// That global is the scene perspective scale at the person's Y,
+			// clamped to 0.1..1.0, not the sheet's fixed draw scale.
+			const float perspectiveScale = (_perspYMax != _perspYMin)
+				? (personPos.y - (float)_perspYMin) * _scalePersp / (float)(_perspYMax - _perspYMin)
+				: 1.0f;
+			scale = CLIP(perspectiveScale, 0.1f, 1.0f);
+		} else {
+			// FUN_00428ce0 uses DAT_008759e0 (the perspective scale at the
+			// object's Y) multiplied by the PCS shadow scale.
+			scale = person->getShadowScale() * person->getDrawScale();
+		}
 		// Objects that have not been positioned yet are not rendered and
 		// must not leave a shadow at the top-left corner.
 		if (person->getWindow() == nullptr)

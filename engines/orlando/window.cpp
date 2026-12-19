@@ -127,9 +127,17 @@ void Window::drawFrom(const Graphics::Surface *surface, const Common::Point &pos
 	}
 }
 
-void Window::drawTo(GraphicsManager *graphics) const {
-	if (_visible)
-		graphics->drawTransparent(*_surface, _pos, _clip);
+void Window::drawTo(GraphicsManager *graphics, int shiftX) const {
+	if (!_visible)
+		return;
+	// Window surfaces and CHWINDOW clips use world coordinates; translate
+	// them into the 640x480 screen viewport after applying the camera shift.
+	Common::Point pos(_pos.x - shiftX, _pos.y);
+	Common::Rect clip = _clip;
+	clip.translate(-shiftX, 0);
+	clip.clip(Common::Rect(0, 0, 640, 480));
+	if (!clip.isEmpty())
+		graphics->drawTransparent(*_surface, pos, clip);
 }
 
 bool Window::isOver(const Window *window) const {

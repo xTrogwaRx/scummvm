@@ -354,6 +354,13 @@ void GraphicsManager::draw(const Graphics::Surface &surface, const Common::Point
 	_screenBuffer->blitFrom(surface, pos);
 }
 
+void GraphicsManager::draw(const Graphics::Surface &surface, const Common::Rect &srcRect, const Common::Point &pos) {
+	Common::Rect clipped = srcRect;
+	clipped.clip(Common::Rect(surface.w, surface.h));
+	if (!clipped.isEmpty())
+		_screenBuffer->blitFrom(surface, clipped, pos);
+}
+
 void GraphicsManager::drawTransparent(const Graphics::Surface &surface, const Common::Point &pos, const Common::Rect &window, bool flipped, float scale) {
 	Common::Rect srcRect(surface.w, surface.h);
 	Common::Rect destRect(surface.w * scale, surface.h * scale);

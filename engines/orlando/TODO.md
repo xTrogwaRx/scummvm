@@ -1,8 +1,8 @@
 # Jack Orlando — TODO и техдолг
 
-Обновлено: 2026-12-19  
+Обновлено: 2026-12-20
 Ветка: `orlando-revive`  
-HEAD на момент обновления: `9d6f4adcb1a`
+HEAD на момент обновления: `dad7f7f6d3c`
 Сборки: `build-orlando` (Debug), `build-orlando-rel` (RelWithDebInfo)
 
 Обозначения:
@@ -24,6 +24,7 @@ HEAD на момент обновления: `9d6f4adcb1a`
 
 Для этих команд/подсистем логика сверена с оригинальным кодом (case/FUN), известных упрощений нет:
 
+- `SETSHIFTX` — парсер `0x2b`, case `0x2a`: аргумент приводится к `int16`, отрицательные значения → `0`, значения `> 0x178 (376)` → `376`, остальные округляются вниз к кратному `4` (`arg -= arg % 4`); результат пишется в `DAT_006df838`, `DAT_008fbb1c` и `DAT_009ca6a4`. В порте `Scene::_scrollX` (начальное значение из `BG+` также нормализуется) сдвигает фон/окна/`CHWINDOW`-клипы/тени, переводит экранные координаты мыши в мировые для `MOUSEX/MOUSEY`, наведения/кликов/`WalkTo`, позиции субтитров у персонажей и экранные клампы bullet-меню. Требуется проверка в игре (SC000D/SC005/SC006/SC039/SC066/SC084 и др.).
 - `SETFRAME` — case `0x27` / switch `0x26`: mode `0/2/4`, зеркальный кадр `(frame+6)%12`, текущий/предыдущий знак направления, `JACK`-специфика; `WalkTo` не сбрасывает кадр.
 - `POINTROTATE` — парсер `0x6d`, case `0x6c`: аргумент пишется байтом в `DAT_0089cbdf`/`DAT_00524b30`, при старте сцены сбрасывается в `0`. В `FUN_00411450` флаг выбирает ветку поворота Джека: при уже идущем персонаже и `POINTROTATE 0` играются кадры ходьбы-поворота `OBPL`/`PROPRO`/`OBPLBF`/`OBPLFB` (`bVar1=true`, группы `0..10`, со смещением позиции по `FUN_0042b660` `0x4311db`), а при `POINTROTATE 1`, в покое или для `JACKISWOJ` — кадры разворота на месте `ROTP`/`ROTW` (группы `13..20`); последовательности групп и знаки перенесены из `FUN_00411450`, тело рисуется с SFB-смещениями (`ROTP.SFB`, `OBPL_*.SFB`, `PROPRO.SFB`, `OBPLBF/OBPLFB.SFB`). Тени поворота `SHROT` перенесены и выбираются по группе/кадру очереди (см. отдельный пункт про тени Джека).
 - `TALKRANDOM` — парсер `0x21`, case `0x20`: выбирает случайную строку из DCN-группы `R <id>` (в оригинале `FUN_0040d9e0` находит группу, `524c70` — число строк, `FUN_00487180` — MSVC LCG `state*0x343fd+0x269ec3`, `(state>>16)&0x7fff`, индекс `rand / (0x7fff / count)`); выбранный индекс записывается в переменную `RAND` (`8fbb04` — индекс `RAND` в `8a79e8`), текст/ширина/озвучка берутся из выбранной строки, курсор идёт с множителем `DAT_00502b74` (`0.013`), ожидание `+/-` как у `TALK`. В порте строки `R`-группы представлены опциями `Dialog` с тем же id; индекс дополнительно ограничивается `count-1` на редком граничном значении `0x7fff`.
@@ -89,14 +90,14 @@ HEAD на момент обновления: `9d6f4adcb1a`
 **Неизвестные команды (`cmdUnknown`) — 61 штука по таблице интерпретатора:**
 
 - 18 помечены как неиспользуемые: `ANYKEY`, `CURSORAS`, `EXITGAME`, `EXITTODOS`, `GAMEOVER`, `HIDETALK`, `INCLUDE`, `MESSAGE`, `MIXING`, `MOVEAR`, `PAUSE`, `RUNFILM`, `SHOOT`, `SHOWFRAME`, `SHOWFRAMEDIR`, `SLAP`, `STOPANIMAFRAME`, `UNLOCKCANAL`.
-- 43 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SHOOTF`, `SLAPF`, `TAKE`, `UNBLOCKMACRO`, `UNLOCKWALK`.
+- 42 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SHOOTF`, `SLAPF`, `TAKE`, `UNBLOCKMACRO`, `UNLOCKWALK`.
 
 **Отсутствующие подсистемы:**
 
 - **Save/load** — нет целиком; заголовок сейва `normal ver`/`light ver`, проверка `FUN_00409090` по текущему `EasyVer`, восстановление `LIGHTVER` из сейва.
 - **Инвентарь/предметы/UI** — базовый инвентарь и команды `TAKE`, `PICKUP`, `GIVE`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `HAVEGUN`, `HAVETOOL`, `ITEMPRESENT`, `MOUSETOTOOL` реализованы по Ghidra. Не портированы: pause/options-меню по кнопке `OPT` (сейчас только закрывает инвентарь), скрытые кнопки OUTRO/SC000D, композитинг иконок с тенью/подсветкой из `FUN_00408f50`, live-полоса `BELKA` (`6c14a4` в оригинале не выставляется в 1) и смена облика `Extra 6/8`; save/load инвентаря отсутствует вместе с save/load.
 - **Pathfinding и walk-зоны** — `WALKTO`/`WALKTODIR`, `LOCKWALK`/`UNLOCKWALK`, `CHKDISTANCE`, `POINTINWALKAREA`/`POINTINSECAREA`.
-- **Камера/скролл/перспектива** — `SCROLL*`, `SETSCROLL*`, `SETPOSSCROLL`, `SETSHIFTX`.
+- **Камера/скролл/перспектива** — `SCROLL*`, `SETSCROLL*`, `SETPOSSCROLL`.
 - **Глобальные фильмы, повороты и боевые/диалоговые ветки** — `RUNGLOBALFILMP`, `SLAPF`/`SHOOTF`, `JACKTEMPO`, `RELATIVEMULP`.
 - **Прочее** — `SETDARKNESSANIMA`, `AUTOINCRANGE`, `RANDOM`, `MUSICVOLUME`, `IFMOUSEXM`/`IFMOUSEXW`, `CLEARMENUBAR`, `REFRESHSCREEN`, `BLOCKMACRO`/`UNBLOCKMACRO`, `BRIGHTNESSE`.
 - **Отрисовка** — dirty-rect отрисовка отложена; покадровая точность и интерполяция сознательно не добавляются.

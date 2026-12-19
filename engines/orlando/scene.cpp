@@ -129,11 +129,28 @@ Common::Array<byte> buildTalkMouthPattern(const Common::String &text, bool hasVo
 	return pattern;
 }
 
+// Original SETSHIFTX / background '+' shift clamp: 0..376, rounded down
+// to a multiple of 4.
+int normalizeShiftX(int value) {
+	if (value < 0)
+		return 0;
+	if (value > 0x178)
+		value = 0x178;
+	const int remainder = value % 4;
+	if (remainder != 0)
+		value -= remainder;
+	return value;
+}
+
 } // End of anonymous namespace
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f), _pointRotate(0),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkRefusal(false), _itemRefusalIndex(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
+}
+
+void Scene::setShiftX(int shiftX) {
+	_scrollX = normalizeShiftX(shiftX);
 }
 
 bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip) {
@@ -205,12 +222,12 @@ void Scene::drawShadows(GraphicsManager *graphics, bool advance) {
 	// Fixed shadows from SHADOWBY/PUTSHADOW.
 	for (Common::Array<StaticShadow>::const_iterator i = _staticShadows.begin(); i != _staticShadows.end(); ++i) {
 		Graphics::Surface *surface = i->surface != nullptr ? i->surface : _shadowSurface;
-		int topX = i->pos.x;
+		int topX = i->pos.x - _scrollX;
 		int topY = i->pos.y;
 		if (!i->topLeft) {
 			// FUN_00419460 / FUN_00418e20 subtract the scaled anchor
 			// offset in float space and truncate only the final result.
-			topX = (int)((float)i->pos.x - i->anchorX * i->scale);
+			topX = (int)((float)i->pos.x - i->anchorX * i->scale) - _scrollX;
 			topY = (int)((float)i->pos.y - i->anchorY * i->scale);
 		}
 		graphics->drawShadow(*surface, Common::Point(topX, topY), i->scale, i->mode);
@@ -252,8 +269,11 @@ void Scene::drawShadows(GraphicsManager *graphics, bool advance) {
 			if (animation != nullptr)
 				point += animation->getFrame()->offset;
 			point += path[CLIP<int>(i->frame, 0, (int)path.size() - 1)];
+			point.x -= _scrollX;
 
-			const Common::Rect clip = element->getWindow()->getClip();
+			Common::Rect clip = element->getWindow()->getClip();
+			clip.translate(-_scrollX, 0);
+			clip.clip(Common::Rect(0, 0, 640, 480));
 			graphics->drawShadow(*_shadowSurface, point, 1.0f, 8, &clip);
 		}
 
@@ -307,7 +327,7 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 		// person shadow (FUN_00428ce0) which uses 55 / 14. The subtraction
 		// happens in float space; only the final coordinate is truncated.
 		const Common::Point topLeft(
-			(int)((float)state.explicitPos.x - 60.0f * state.explicitScale),
+			(int)((float)state.explicitPos.x - 60.0f * state.explicitScale) - _scrollX,
 			(int)((float)state.explicitPos.y - 15.0f * state.explicitScale));
 		graphics->drawShadow(*getShadowSurface(state), topLeft, state.explicitScale, state.mode);
 		return;
@@ -378,6 +398,9 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 	Common::Rect clip;
 	if (!getShadowTarget(id, pos, scale, shiftScale, clip))
 		return;
+	pos.x -= _scrollX;
+	clip.translate(-_scrollX, 0);
+	clip.clip(Common::Rect(0, 0, 640, 480));
 	const float shadowScale = MIN(scale * factor, 0.99f);
 	if (shadowScale <= 0.0f)
 		return;
@@ -698,7 +721,7 @@ bool Scene::loadCcg() {
 
 			if (bg.lastChar() == '+') {
 				bg.deleteLastChar();
-				_scrollX = parser.readInt();
+				_scrollX = normalizeShiftX(parser.readInt());
 			}
 
 			Common::File *bgFile = loadFile(bg);
@@ -1453,7 +1476,9 @@ void Scene::triggerItemRefusal() {
 	}
 
 	const int mouseX = (_vm->getMouse() != nullptr) ? _vm->getMouse()->getPosition().x : 0;
-	const Common::String speaker = (mouseX > _scrollX + 320) ? "RIGHT" : "LEFT";
+	// Original compares the world-space mouse X with shiftX + 320, which is
+	// equivalent to comparing the screen-space mouse X with 320.
+	const Common::String speaker = (mouseX > 320) ? "RIGHT" : "LEFT";
 	showTalkPhrase(texts[index], widths[index], speaker, duration, 0.013f);
 	_talkRefusal = true;
 }
@@ -1545,10 +1570,10 @@ void Scene::showTalkPhrase(const Common::String &text, int width, const Common::
 			if (bounds.width() <= 0 || bounds.height() <= 0)
 				bounds = person->getDrawRect();
 			if (bounds.width() > 0 && bounds.height() > 0) {
-				pos = Common::Point(bounds.left + bounds.width() / 2, bounds.top - 10);
+				pos = Common::Point(bounds.left + bounds.width() / 2 - _scrollX, bounds.top - 10);
 				bottom = true;
 			} else {
-				pos = Common::Point((int)person->getPosition().x, (int)person->getPosition().y - 100);
+				pos = Common::Point((int)person->getPosition().x - _scrollX, (int)person->getPosition().y - 100);
 				bottom = true;
 			}
 		} else {
@@ -2216,7 +2241,10 @@ bool Scene::run() {
 
 	// FUN_0042b660 copies the mouse position into the MOUSEX/MOUSEY script
 	// variables (DAT_006c0492 / DAT_006db142) on every main-loop frame.
-	const Common::Point scriptMousePos = _vm->getMouse()->getPosition();
+	// The original adds DAT_009ca6a4 to the hardware X coordinate first, so
+	// these variables are in scene/world coordinates.
+	const Common::Point screenMousePos = _vm->getMouse()->getPosition();
+	const Common::Point scriptMousePos(screenMousePos.x + _scrollX, screenMousePos.y);
 	_vm->getVariable("MOUSEX") = scriptMousePos.x;
 	_vm->getVariable("MOUSEY") = scriptMousePos.y;
 
@@ -2242,7 +2270,7 @@ bool Scene::run() {
 	// original right-click only opens the bullet menu; it never cycles modes.
 	const bool bulletAllowed = _vm->getJack() != nullptr && !locked && _activeFilm == nullptr &&
 		_faceLeft == nullptr && _faceRight == nullptr;
-	const bool bulletConsumed = _vm->getMouse()->updateBulletMenu(bulletAllowed, _scrollX);
+	const bool bulletConsumed = _vm->getMouse()->updateBulletMenu(bulletAllowed);
 
 	// Cursor frame animations and type-change transition (FUN_00425670 /
 	// FUN_00426300). The hover animation is active only when the element or
@@ -2250,10 +2278,11 @@ bool Scene::run() {
 	Mouse *mouse = _vm->getMouse();
 	const bool cursorDialogueActive = !mouse->isModeSwitchEnabled();
 	bool cursorTarget = false;
+	const Common::Point hoverMousePos(mouse->getPosition().x + _scrollX, mouse->getPosition().y);
 	if (mouse->getCursor() <= kCursorTake && !cursorDialogueActive)
-		cursorTarget = hasCursorTarget(mouse->getPosition());
+		cursorTarget = hasCursorTarget(hoverMousePos);
 	else if (mouse->getCursor() == kCursorItem && !cursorDialogueActive)
-		cursorTarget = hasAnySceneTarget(mouse->getPosition());
+		cursorTarget = hasAnySceneTarget(hoverMousePos);
 	mouse->updateCursorAnimation(time, cursorTarget, cursorDialogueActive);
 	mouse->setVisible(_activeDialog != nullptr || !locked);
 
@@ -2325,7 +2354,8 @@ bool Scene::run() {
 			}
 		} else if (!locked) {
 			const ButtonState leftButton = _vm->getMouse()->getLeftButton();
-			const Common::Point sceneMousePos = _vm->getMouse()->getPosition();
+			const Common::Point clickMousePos = _vm->getMouse()->getPosition();
+			const Common::Point sceneMousePos(clickMousePos.x + _scrollX, clickMousePos.y);
 			bool openedJackInventory = false;
 
 			// JACKISMENU (VARIABLE.ALL, toggled by the hidden coat button)
@@ -2437,7 +2467,7 @@ bool Scene::run() {
 					if (!clicked && _vm->getMouse()->getCursor() == kCursorPointer) {
 						for (Common::Array<Triangle>::const_iterator i = _walkRegions.begin(); i != _walkRegions.end(); ++i) {
 							if (i->contains(mousePos)) {
-								_vm->getJack()->walkTo(_vm->getMouse()->getPosition(), time);
+								_vm->getJack()->walkTo(mousePos, time);
 								break;
 							}
 						}
@@ -2484,14 +2514,19 @@ bool Scene::run() {
 	// into their own windows by Person::draw; the raw background, elements,
 	// shadows and UI overlays are not darkened.
 	GraphicsManager *graphics = _vm->getGraphicsManager();
-	graphics->draw(*_background);
+	if (_background->w > 640) {
+		const int srcX = CLIP<int>(_scrollX, 0, _background->w - 640);
+		graphics->draw(*_background, Common::Rect(srcX, 0, srcX + 640, _background->h), Common::Point());
+	} else {
+		graphics->draw(*_background);
+	}
 	// The original advances shadow fade/animation counters with its scene
 	// frame (about 10 Hz), not with the 120 Hz script tick counter.
 	const bool shadowFrame = (time / 100) != _shadowFrameTime;
 	_shadowFrameTime = time / 100;
 	drawShadows(graphics, shadowFrame);
 	for (Common::Array<Window*>::const_iterator i = _windows.begin(); i != _windows.end(); ++i) {
-		(*i)->drawTo(graphics);
+		(*i)->drawTo(graphics, _scrollX);
 	}
 
 	// Overlays (films, faces, subtitles) stay unaffected by scene brightness.

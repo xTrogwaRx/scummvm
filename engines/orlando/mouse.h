@@ -195,7 +195,7 @@ public:
 	/** Resets the bullet menu state and selects the POCISK/POCISK2 asset set. */
 	void resetBulletMenu(bool useGun);
 	/** Updates the right-button bullet menu; returns true if it consumed input. */
-	bool updateBulletMenu(bool allowed, int scrollX);
+	bool updateBulletMenu(bool allowed);
 	/** Draws the active bullet menu into the current UI buffer. */
 	void drawBulletMenu(GraphicsManager *graphics) const;
 	bool isBulletMenuActive() const { return _bulletMenuActive; }

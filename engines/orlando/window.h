@@ -60,7 +60,7 @@ public:
 
 	void setClip(const Common::Rect &clip);
 	void drawFrom(const Graphics::Surface *surface, const Common::Point &pos = Common::Point(), bool flipped = false, float scale = 1.0f, float brightness = 1.0f, const Common::Rect *srcRect = nullptr);
-	void drawTo(GraphicsManager *graphics) const;
+	void drawTo(GraphicsManager *graphics, int shiftX = 0) const;
 	bool isOver(const Window *window) const;
 	bool isUnder(const Window *window) const;
 };

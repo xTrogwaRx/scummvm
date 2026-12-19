@@ -329,6 +329,9 @@ public:
 	float getBrightness() const { return _brightness; }
 	float getPersonBrightness(float posX, float posY, float drawScale, float shadowScale) const;
 	void setBrightness(float brightness) { _brightness = brightness; }
+	/** SETSHIFTX: sets the scene horizontal camera/world shift. */
+	void setShiftX(int shiftX);
+	int getShiftX() const { return _scrollX; }
 	bool isPointRotate() const { return _pointRotate != 0; }
 	void setPointRotate(int value) { _pointRotate = (byte)value; }
 

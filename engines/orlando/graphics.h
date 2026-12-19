@@ -159,6 +159,8 @@ public:
 	 * @param pos Position on screen to draw to.
 	 */
 	void draw(const Graphics::Surface &surface, const Common::Point &pos = Common::Point());
+	/** Draws a sub-rectangle of a surface at the given screen position. */
+	void draw(const Graphics::Surface &surface, const Common::Rect &srcRect, const Common::Point &pos = Common::Point());
 	/**
 	 * Draws a transparent surface to the screen.
 	 * @param surface Source surface.

@@ -285,6 +285,12 @@ class ScriptInterpreter {
 	bool cmdSetPositionE(const MacroCommand &cmd);
 	bool cmdSetPosXY(const MacroCommand &cmd);
 	/**
+	 * SETSHIFTX <x>
+	 * Sets the horizontal scene/camera shift (clamped to 0..376 and aligned
+	 * down to a multiple of 4, matching original FUN_0041a2c0 case 0x2a).
+	 */
+	bool cmdSetShiftX(const MacroCommand &cmd);
+	/**
 	 * SETCHKPRIOR <person> <enabled>
 	 * Enables or disables automatic z-order priority checks for a person.
 	 */

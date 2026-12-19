@@ -646,7 +646,7 @@ void Mouse::resetBulletMenu(bool useGun) {
 	closeBulletMenu();
 }
 
-bool Mouse::updateBulletMenu(bool allowed, int scrollX) {
+bool Mouse::updateBulletMenu(bool allowed) {
 	if (!allowed || !_modeSwitchEnabled) {
 		if (_bulletMenuActive)
 			closeBulletMenu();
@@ -676,8 +676,11 @@ bool Mouse::updateBulletMenu(bool allowed, int scrollX) {
 		// cursor mode's offset in FUN_0042b080.
 		int x = rawMousePos.x - 102;
 		int y = rawMousePos.y - 97;
-		const int minX = scrollX + 10;
-		const int maxX = scrollX + 630 - bg->w;
+		// Original positions the menu in world coordinates and clamps it to
+		// shiftX+10..shiftX+630-bgW; the renderer subtracts shiftX again, so
+		// in screen space the bounds are simply 10..630-bgW.
+		const int minX = 10;
+		const int maxX = 630 - bg->w;
 		if (x < minX)
 			x = minX;
 		if (x > maxX)

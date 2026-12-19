@@ -86,7 +86,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdNoHave, // NoHave
 	&ScriptInterpreter::cmdHideE,
 	&ScriptInterpreter::cmdShowE,
-	&ScriptInterpreter::cmdUnknown, // SetShiftX
+	&ScriptInterpreter::cmdSetShiftX,
 	&ScriptInterpreter::cmdSetPositionE,
 	&ScriptInterpreter::cmdSetPositionE, // TODO: SetPositionEV
 	&ScriptInterpreter::cmdUnknown, // IfMouseXM
@@ -889,6 +889,13 @@ bool ScriptInterpreter::cmdSetPosXY(const MacroCommand &cmd) {
 	if (cmd.args.size() < 3)
 		return true;
 	_vm->getScene()->setTalkPosXY(toInt(cmd.args[1]), toInt(cmd.args[2]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetShiftX(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->setShiftX(toInt(cmd.args[1]));
 	return true;
 }
 

@@ -39,12 +39,24 @@ class Area {
 
 	Common::String _id;
 	Common::Array<Triangle> _regions;
+	// Area state arrays in the original EXE (reset to true/true/false at
+	// scene start): DAT_00876ce8 (SETAREA), DAT_006b410c (SETSPECAREA),
+	// DAT_006dea34 (IGNOREAREA).
+	bool _active;
+	bool _specActive;
+	bool _ignored;
 
 public:
 	Area(const Common::String &id);
 	Common::String getId() const { return _id; }
 	void load(TextParser &parser);
 	bool contains(const Common::Point &pos) const;
+	bool isActive() const { return _active; }
+	void setActive(bool active) { _active = active; }
+	bool isSpecActive() const { return _specActive; }
+	void setSpecActive(bool specActive) { _specActive = specActive; }
+	bool isIgnored() const { return _ignored; }
+	void setIgnored(bool ignored) { _ignored = ignored; }
 };
 
 } // End of namespace Orlando

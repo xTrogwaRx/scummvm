@@ -28,6 +28,7 @@
 #include "orlando/interp.h"
 #include "orlando/util.h"
 #include "orlando/orlando.h"
+#include "orlando/area.h"
 #include "orlando/scene.h"
 #include "orlando/element.h"
 #include "orlando/animation.h"
@@ -125,8 +126,8 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnLock,
 	&ScriptInterpreter::cmdUnknown, // CursorAs: unused
 	&ScriptInterpreter::cmdAnimaEffect,
-	&ScriptInterpreter::cmdUnknown, // SetArea
-	&ScriptInterpreter::cmdUnknown, // SetSpecArea
+	&ScriptInterpreter::cmdSetArea, // SetArea
+	&ScriptInterpreter::cmdSetSpecArea, // SetSpecArea
 	&ScriptInterpreter::cmdWaitToAnimaFrame,
 	&ScriptInterpreter::cmdUnknown, // ScrollMarginL
 	&ScriptInterpreter::cmdUnknown, // ScrollMarginR
@@ -160,7 +161,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // MacroDestructor
 	&ScriptInterpreter::cmdUnknown, // BlockMacro
 	&ScriptInterpreter::cmdUnknown, // UnBlockMacro
-	&ScriptInterpreter::cmdUnknown, // PinArea
+	&ScriptInterpreter::cmdPinArea, // PinArea
 	&ScriptInterpreter::cmdAnimaDelay,
 	&ScriptInterpreter::cmdUnknown, // Random
 	&ScriptInterpreter::cmdDeactiveMacro,
@@ -196,7 +197,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdHideShadow,
 	&ScriptInterpreter::cmdShadowOne, // ShadowOne
 	&ScriptInterpreter::cmdItemPresent, // ItemPresent
-	&ScriptInterpreter::cmdUnknown, // IgnoreArea
+	&ScriptInterpreter::cmdIgnoreArea, // IgnoreArea
 	&ScriptInterpreter::cmdUnknown, // SaveAble
 	&ScriptInterpreter::cmdUnknown, // ExitToDos: unused
 	&ScriptInterpreter::cmdUnknown, // AnyKey: unused
@@ -1460,6 +1461,69 @@ bool ScriptInterpreter::cmdItemPresent(const MacroCommand &cmd) {
 	if (cmd.args.size() < 3)
 		return true;
 	_vm->getVariable(cmd.args[2]) = _vm->getInventory()->hasItem(cmd.args[1]) ? 1 : 0;
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetArea(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+	Scene *scene = _vm->getScene();
+	Area *area = scene ? scene->getArea(cmd.args[1], toInt(cmd.args[2])) : nullptr;
+	if (area == nullptr) {
+		warning("ScriptInterpreter: SETAREA area %s (%s) not found", cmd.args[1].c_str(), cmd.args[2].c_str());
+		return true;
+	}
+	// Original parser resolves <name> <occurrence> to a flat area index, then
+	// case 0x54 stores the byte value in DAT_00876ce8[area].
+	area->setActive(toInt(cmd.args[3]) != 0);
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetSpecArea(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+	Scene *scene = _vm->getScene();
+	Area *area = scene ? scene->getArea(cmd.args[1], toInt(cmd.args[2])) : nullptr;
+	if (area == nullptr) {
+		warning("ScriptInterpreter: SETSPECAREA area %s (%s) not found", cmd.args[1].c_str(), cmd.args[2].c_str());
+		return true;
+	}
+	// Original case 0x75 stores the byte value in DAT_006b410c[area].
+	area->setSpecActive(toInt(cmd.args[3]) != 0);
+	return true;
+}
+
+bool ScriptInterpreter::cmdIgnoreArea(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Scene *scene = _vm->getScene();
+	Area *area = scene ? scene->getArea(cmd.args[1], toInt(cmd.args[2])) : nullptr;
+	if (area == nullptr) {
+		warning("ScriptInterpreter: IGNOREAREA area %s (%s) not found", cmd.args[1].c_str(), cmd.args[2].c_str());
+		return true;
+	}
+	// Original case 0x9f sets DAT_006dea34[area] = 1.
+	area->setIgnored(true);
+	return true;
+}
+
+bool ScriptInterpreter::cmdPinArea(const MacroCommand &cmd) {
+	if (cmd.args.size() < 5)
+		return true;
+	Scene *scene = _vm->getScene();
+	Person *person = scene ? scene->getPerson(cmd.args[1]) : nullptr;
+	Area *area = scene ? scene->getArea(cmd.args[2], toInt(cmd.args[3])) : nullptr;
+	if (person == nullptr || area == nullptr) {
+		if (scene && person != nullptr)
+			warning("ScriptInterpreter: PINAREA area %s (%s) not found", cmd.args[2].c_str(), cmd.args[3].c_str());
+		_vm->getVariable(cmd.args[4]) = 0;
+		return true;
+	}
+	// Original case 0x7a converts the person's float coordinates to int with
+	// truncation (FUN_0048628c) and passes them to FUN_00412de0(area, x, y).
+	const Vector2 pos = person->getPosition();
+	const Common::Point point((int)pos.x, (int)pos.y);
+	_vm->getVariable(cmd.args[4]) = scene->isPointInArea(area, point) ? 1 : 0;
 	return true;
 }
 

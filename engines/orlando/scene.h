@@ -79,7 +79,9 @@ protected:
 	Common::HashMap<int, Dialog*> _dialogs;
 	Common::HashMap<Common::String, Face*> _faces;
 	Common::HashMap<Common::String, Person*> _persons;
-	Common::HashMap<Common::String, Area*> _areas;
+	// Original ACE order, including duplicate area names (the occurrence
+	// index is part of the script command arguments, DAT_007ccf84).
+	Common::Array<Area*> _areas;
 	Common::HashMap<Common::String, Insertion*> _insertions;
 	Common::HashMap<Common::String, Film*> _films;
 	Common::HashMap<Common::String, Macro*> _macros;
@@ -308,7 +310,16 @@ public:
 	uint16 getFaceTextColor(char side) const;
 	void clearTalkText();
 	Person *getPerson(const Common::String &id);
-	Area *getArea(const Common::String &id) { return _areas.getValOrDefault(id, nullptr); }
+	/** Finds an area by name and duplicate-occurrence index (0-based). */
+	Area *getArea(const Common::String &id, int occurrence = 0);
+	/**
+	 * Original FUN_00412de0: tests the point against the area's polygons.
+	 * SETAREA can disable an area in pointer mode (DAT_008fbb06 == 0), while
+	 * SETSPECAREA disables it in all cursor modes.
+	 */
+	bool isPointInArea(const Area *area, const Common::Point &pos) const;
+	/** Area hover/click visibility including the IGNOREAREA flag. */
+	bool isAreaTarget(const Area *area, const Common::Point &pos) const;
 	Insertion *getInsertion(const Common::String &id) { return _insertions.getValOrDefault(id, nullptr); }
 	Film *getFilm(const Common::String &id) { return _films.getValOrDefault(id, nullptr); }
 	Macro *getMacro(const Common::String &id) { return _macros.getValOrDefault(id, nullptr); }

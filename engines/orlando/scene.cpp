@@ -628,7 +628,9 @@ Scene::~Scene() {
 	}
 
 	deleteAll(_insertions);
-	deleteAll(_areas);
+	for (Common::Array<Area *>::iterator i = _areas.begin(); i != _areas.end(); ++i)
+		delete *i;
+	_areas.clear();
 	deleteAll(_persons);
 	deleteAll(_faces);
 	deleteAll(_dialogs);
@@ -958,7 +960,7 @@ bool Scene::loadAce() {
 
 		Area *area = new Area(id);
 		area->load(parser);
-		_areas[id] = area;
+		_areas.push_back(area);
 	}
 
 	return true;
@@ -1185,6 +1187,47 @@ Person *Scene::getPerson(const Common::String &id) {
 	return _persons.getValOrDefault(id, nullptr);
 }
 
+Area *Scene::getArea(const Common::String &id, int occurrence) {
+	if (occurrence < 0)
+		return nullptr;
+	int seen = 0;
+	for (Common::Array<Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
+		Area *area = *i;
+		if (area->getId() != id)
+			continue;
+		if (seen == occurrence)
+			return area;
+		seen++;
+	}
+	return nullptr;
+}
+
+bool Scene::isPointInArea(const Area *area, const Common::Point &pos) const {
+	if (area == nullptr)
+		return false;
+	Mouse *mouse = _vm->getMouse();
+	const bool pointerMode = (mouse == nullptr || mouse->getCursor() == kCursorPointer);
+	// FUN_00412de0: ((DAT_00876ce8[area] != 0) || DAT_008fbb06 != 0) &&
+	// (DAT_006b410c[area] != 0) && point-in-polygon.
+	if (!area->isSpecActive())
+		return false;
+	if (pointerMode && !area->isActive())
+		return false;
+	return area->contains(pos);
+}
+
+bool Scene::isAreaTarget(const Area *area, const Common::Point &pos) const {
+	if (!isPointInArea(area, pos))
+		return false;
+	Mouse *mouse = _vm->getMouse();
+	const bool pointerMode = (mouse == nullptr || mouse->getCursor() == kCursorPointer);
+	// FUN_004245d0 ignores an IGNOREAREA area only with the pointer cursor;
+	// other cursor modes (including the held-item cursor) bypass the flag.
+	if (pointerMode && area->isIgnored())
+		return false;
+	return true;
+}
+
 void Scene::showFace(const Common::String &id, char side, bool mirrored) {
 	// Original SHOWFACE case 0x17: when DAT_008fbae9 (the JACKISWOJ script
 	// variable) is set, face index DAT_00539a60 ("JACK") is replaced with
@@ -1269,10 +1312,11 @@ bool Scene::hasCursorTarget(const Common::Point &pos) {
 		if (getMacro(mouse->getCursorMacroName(element->getId())) != nullptr)
 			return true;
 	}
-	// Original FUN_004245d0: then test scene areas.
-	for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
-		Area *area = i->_value;
-		if (!area->contains(pos))
+	// Original FUN_004245d0: then test scene areas from the last ACE entry
+	// backwards, including duplicate names and their individual state flags.
+	for (int i = (int)_areas.size() - 1; i >= 0; --i) {
+		Area *area = _areas[i];
+		if (!isAreaTarget(area, pos))
 			continue;
 		if (getMacro(mouse->getCursorMacroName(area->getId())) != nullptr)
 			return true;
@@ -1284,8 +1328,8 @@ bool Scene::hasAnySceneTarget(const Common::Point &pos) const {
 	// Original hover resolvers FUN_00424ea0 / FUN_004245d0 set
 	// DAT_006c6a76 when any area/object sprite is under the cursor.
 	// b660 uses that flag to draw RAMKA.BM around a held item (0x42cc3f).
-	for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
-		if (i->_value->contains(pos))
+	for (int i = (int)_areas.size() - 1; i >= 0; --i) {
+		if (isAreaTarget(_areas[i], pos))
 			return true;
 	}
 	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
@@ -2244,12 +2288,15 @@ bool Scene::run() {
 						return false;
 					};
 
-					for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin();
-							i != _areas.end() && !handled; ++i) {
-						if (!i->_value->contains(sceneMousePos))
+					for (int i = (int)_areas.size() - 1; i >= 0 && !handled; --i) {
+						Area *area = _areas[i];
+						// Original FUN_00424330 -> FUN_00412de0: in held-item
+						// cursor mode 5 SETAREA and IGNOREAREA are bypassed,
+						// but SETSPECAREA still hides the area.
+						if (!isPointInArea(area, sceneMousePos))
 							continue;
 						targetHit = true;
-						if (tryTarget(i->_value->getId()))
+						if (tryTarget(area->getId()))
 							handled = true;
 					}
 					for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin();
@@ -2295,11 +2342,13 @@ bool Scene::run() {
 						}
 					}
 
-					// Check if the mouse is over an area
-					for (Common::HashMap<Common::String, Area *>::const_iterator i = _areas.begin(); i != _areas.end(); ++i) {
-						if (i->_value->contains(mousePos)) {
+					// Check if the mouse is over an area (original scans the
+					// ACE area list from the last entry backwards).
+					for (int i = (int)_areas.size() - 1; i >= 0; --i) {
+						Area *area = _areas[i];
+						if (isAreaTarget(area, mousePos)) {
 							clicked = true;
-							activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
+							activateMacro(_vm->getMouse()->getCursorMacroName(area->getId()));
 							break;
 						}
 					}

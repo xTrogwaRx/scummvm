@@ -26,7 +26,7 @@
 
 namespace Orlando {
 
-Area::Area(const Common::String &id) : _id(id) {
+Area::Area(const Common::String &id) : _id(id), _active(true), _specActive(true), _ignored(false) {
 }
 
 void Area::load(TextParser &parser) {

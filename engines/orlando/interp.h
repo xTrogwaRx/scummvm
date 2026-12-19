@@ -438,6 +438,31 @@ class ScriptInterpreter {
 	 */
 	bool cmdPointRotate(const MacroCommand &cmd);
 	/**
+	 * SETAREA <area> <occurrence> <0|1>
+	 * Toggles the area's normal visibility/activity flag (DAT_00876ce8).
+	 * Original FUN_0041a2c0 case 0x54.
+	 */
+	bool cmdSetArea(const MacroCommand &cmd);
+	/**
+	 * SETSPECAREA <area> <occurrence> <0|1>
+	 * Toggles the area's special flag (DAT_006b410c); a disabled special area
+	 * is ignored by PINAREA and scene target hit-testing in all cursor modes.
+	 * Original FUN_0041a2c0 case 0x75.
+	 */
+	bool cmdSetSpecArea(const MacroCommand &cmd);
+	/**
+	 * IGNOREAREA <area> <occurrence>
+	 * Marks the area ignored for pointer-mode hover/click lookups
+	 * (DAT_006dea34). Original FUN_0041a2c0 case 0x9f.
+	 */
+	bool cmdIgnoreArea(const MacroCommand &cmd);
+	/**
+	 * PINAREA <person> <area> <occurrence> <var>
+	 * Stores 1 in <var> when the person's (truncated) position lies inside the
+	 * selected area; mirrors FUN_00412de0/FUN_0041a2c0 case 0x7a.
+	 */
+	bool cmdPinArea(const MacroCommand &cmd);
+	/**
 	 * ROTATETO <x> <y>:
 	 * Stops Jack, turns him in place toward (x,y), and waits for the ROTP
 	 * rotation queue to finish (original FUN_0041a2c0 case 0x76).

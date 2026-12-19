@@ -70,8 +70,8 @@ void Debugger::onFrame() {
 	}
 
 	if (_showAreas) {
-		for (Common::HashMap<Common::String, Area *>::const_iterator i = scene->_areas.begin(); i != scene->_areas.end(); ++i) {
-			Area *area = i->_value;
+		for (Common::Array<Area *>::const_iterator i = scene->_areas.begin(); i != scene->_areas.end(); ++i) {
+			Area *area = *i;
 			for (Common::Array<Triangle>::const_iterator j = area->_regions.begin(); j != area->_regions.end(); ++j) {
 				graphics->drawPolygon(*j, graphics->RGBToColor(0, 255, 255));
 			}

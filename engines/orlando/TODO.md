@@ -2,7 +2,7 @@
 
 Обновлено: 2026-12-19  
 Ветка: `orlando-revive`  
-HEAD на момент обновления: `47cc903fa79`  
+HEAD на момент обновления: `e473373aebf`
 Сборки: `build-orlando` (Debug), `build-orlando-rel` (RelWithDebInfo)
 
 Обозначения:
@@ -29,6 +29,7 @@ HEAD на момент обновления: `47cc903fa79`
 - `TALKRANDOM` — парсер `0x21`, case `0x20`: выбирает случайную строку из DCN-группы `R <id>` (в оригинале `FUN_0040d9e0` находит группу, `524c70` — число строк, `FUN_00487180` — MSVC LCG `state*0x343fd+0x269ec3`, `(state>>16)&0x7fff`, индекс `rand / (0x7fff / count)`); выбранный индекс записывается в переменную `RAND` (`8fbb04` — индекс `RAND` в `8a79e8`), текст/ширина/озвучка берутся из выбранной строки, курсор идёт с множителем `DAT_00502b74` (`0.013`), ожидание `+/-` как у `TALK`. В порте строки `R`-группы представлены опциями `Dialog` с тем же id; индекс дополнительно ограничивается `count-1` на редком граничном значении `0x7fff`.
 - `TALKRANDOMINDEX` — парсер `0x88`, case `0x87`: тот же путь `R`-группы, что у `TALKRANDOM`, но индекс берётся явно из `cmd[0x2c]` (второй числовой аргумент), записывается в `RAND`, после чего текст/ширина/озвучка и курсор (`DAT_00502b74`, `0.013`) воспроизводятся так же, как у `TALKRANDOM`. В порте добавлена проверка `0 <= index < count`.
 - `ROTATETO` — парсер `0x77`, case `0x76`: координаты `x y` читаются как литералы или `*VAR` (`43fdf0`), `FUN_00410440(...,1)` считает направление по тем же порогам угла, что `FUN_00411450`; `FUN_004108a0(...,0)` останавливает ходьбу и ставит очередь разворота на месте (ветка `ROTP`/`ROTW`, соответствует `bVar1=false`, счётчики `0x502de0` — у групп 15/16 все 4 подкадра); если Джек уже идёт в том же направлении, вызывается `FUN_00415090` (стоп + стойка). Макрос ждёт завершения очереди (в оригинале через `0055676e`/`728e80`/`856f10`, в порте через `isTurning()`). Для `*MOUSEX`/`*MOUSEY` в `Scene::run` обновляются переменные `MOUSEX`/`MOUSEY` по `FUN_0042b660` (`DAT_006c0492`/`DAT_006db142`); условие `DAT_0085cd8a` заменено проверкой, что Джек уже показан (`_shown`).
+- `SETAREA`, `SETSPECAREA`, `IGNOREAREA`, `PINAREA` — парсер разрешает имя области вместе с номером вхождения среди одноимённых областей (`DAT_007ccf84` считается при загрузке ACE и растёт при совпадении имени с предыдущей записью), поэтому области в порте хранятся массивом в порядке ACE с сохранением дубликатов. `SETAREA` (case `0x54`) переключает `DAT_00876ce8`, `SETSPECAREA` (case `0x75`) — `DAT_006b410c`, `IGNOREAREA` (case `0x9f`) ставит `DAT_006dea34=1`; при старте сцены флаги сбрасываются в `1/1/0`. `PINAREA` (case `0x7a`) берёт координаты персонажа (`JACK` — `DAT_007ccc64/70`, NPC — массивы `0x728e38/0x750a98`), обрезает float до int (`FUN_0048628c`) и через `FUN_00412de0` пишет `1/0` в переменную по условию `((active || cursor mode != 0) && specActive && point-in-polygon)`. `IGNOREAREA` на `PINAREA` не влияет, но скрывает область от наведения/клика в режиме указателя; флаги также применяются в циклах целей сцены, `RAMKA` и кликов взятым предметом (в режиме предмета `SETAREA`/`IGNOREAREA` обходятся, `SETSPECAREA` действует). Ветка `FUN_004242f0`/`FUN_00424270` для стрелочных курсоров прокрутки не задействована, так как порт пока не выставляет эти курсоры. Требуется проверка в игре.
 - `HIDEFACEAT` — парсер `0x5f`, case `0x5e`, отложенный флаг `DAT_00750a90`/`DAT_007cd058`; скрытие через `FUN_00413dc0` → `FUN_00413d40` только после завершения курсора (`DAT_008a69b9 == 0`).
 - `ACTIVEMACROANIMA` — парсер `0x73`, case `0x72`; таблица `DAT_006e00a0`/`DAT_007a33c8`, проверка записи и счётчика кадров в `FUN_0042b660`, сброс при старте сцены.
 - `ACTIVEMACROAT` — парсер `0x45`, case `0x44`; один отложенный макрос, счётчик `DAT_006da264`, активация при равенстве `DAT_008fba00`.
@@ -83,16 +84,16 @@ HEAD на момент обновления: `47cc903fa79`
 - `SAVEABLE` — `cmdUnknown`; save/load отсутствует полностью.
 - `EXTRA` — частично реализован (`1` — gun/POCISK2, `11` — compact слота 66..83, `10`/`4` — заглушки); `6`/`8` (смена облика Джека) и остальные UI-ветки не портированы. В `interp.cpp` оставлен отдельный `TODO: Extra`.
 
-**Неизвестные команды (`cmdUnknown`) — 66 штук по таблице интерпретатора:**
+**Неизвестные команды (`cmdUnknown`) — 62 штуки по таблице интерпретатора:**
 
 - 18 помечены как неиспользуемые: `ANYKEY`, `CURSORAS`, `EXITGAME`, `EXITTODOS`, `GAMEOVER`, `HIDETALK`, `INCLUDE`, `MESSAGE`, `MIXING`, `MOVEAR`, `PAUSE`, `RUNFILM`, `SHOOT`, `SHOWFRAME`, `SHOWFRAMEDIR`, `SLAP`, `STOPANIMAFRAME`, `UNLOCKCANAL`.
-- 48 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `IGNOREAREA`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `LOOKTO`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `PINAREA`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETAREA`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SETSPECAREA`, `SHOOTF`, `SLAPF`, `TAKE`, `UNBLOCKMACRO`, `UNLOCKWALK`.
+- 44 реально встречается в поставляемых `Action/*.phk` (EN DC): `AUTOINCRANGE`, `BLOCKMACRO`, `BRIGHTNESSE`, `CHKDISTANCE`, `CLEARMENUBAR`, `EXTRA`, `GIVE`, `HAVEGUN`, `HAVETOOL`, `IFMOUSEXM`, `IFMOUSEXW`, `ITEMPRESENT`, `JACKTEMPO`, `LOCKWALK`, `LOOKTO`, `MACRODESTRUCTOR`, `MOUSETOTOOL`, `MUSICVOLUME`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `PICKUP`, `POINTINSECAREA`, `POINTINWALKAREA`, `RANDOM`, `REFRESHSCREEN`, `RELATIVEMULP`, `RUNGLOBALFILMP`, `SAVEABLE`, `SCROLLLEFT`, `SCROLLMARGINL`, `SCROLLMARGINR`, `SCROLLRIGHT`, `SETDARKNESSANIMA`, `SETPOSSCROLL`, `SETSCROLL`, `SETSCROLLX1`, `SETSCROLLX2`, `SETSHIFTX`, `SHOOTF`, `SLAPF`, `TAKE`, `UNBLOCKMACRO`, `UNLOCKWALK`.
 
 **Отсутствующие подсистемы:**
 
 - **Save/load** — нет целиком; заголовок сейва `normal ver`/`light ver`, проверка `FUN_00409090` по текущему `EasyVer`, восстановление `LIGHTVER` из сейва.
 - **Инвентарь/предметы/UI** — базовый инвентарь и команды `TAKE`, `PICKUP`, `GIVE`, `NOHAVE`, `NOHAVEGUN`, `NOHAVETOOL`, `HAVEGUN`, `HAVETOOL`, `ITEMPRESENT`, `MOUSETOTOOL` реализованы по Ghidra. Не портированы: pause/options-меню по кнопке `OPT` (сейчас только закрывает инвентарь), скрытые кнопки OUTRO/SC000D, композитинг иконок с тенью/подсветкой из `FUN_00408f50`, live-полоса `BELKA` (`6c14a4` в оригинале не выставляется в 1) и смена облика `Extra 6/8`; save/load инвентаря отсутствует вместе с save/load.
-- **Pathfinding и walk-зоны** — `WALKTO`/`WALKTODIR`, `SETAREA`, `SETSPECAREA`, `IGNOREAREA`, `PINAREA`, `LOCKWALK`/`UNLOCKWALK`, `CHKDISTANCE`, `POINTINWALKAREA`/`POINTINSECAREA`.
+- **Pathfinding и walk-зоны** — `WALKTO`/`WALKTODIR`, `LOCKWALK`/`UNLOCKWALK`, `CHKDISTANCE`, `POINTINWALKAREA`/`POINTINSECAREA`.
 - **Камера/скролл/перспектива** — `SCROLL*`, `SETSCROLL*`, `SETPOSSCROLL`, `SETSHIFTX`.
 - **Глобальные фильмы, повороты и боевые/диалоговые ветки** — `RUNGLOBALFILMP`, `LOOKTO`, `SLAPF`/`SHOOTF`, `JACKTEMPO`, `RELATIVEMULP`.
 - **Прочее** — `SETDARKNESSANIMA`, `AUTOINCRANGE`, `RANDOM`, `MUSICVOLUME`, `IFMOUSEXM`/`IFMOUSEXW`, `CLEARMENUBAR`, `REFRESHSCREEN`, `BLOCKMACRO`/`UNBLOCKMACRO`, `BRIGHTNESSE`.

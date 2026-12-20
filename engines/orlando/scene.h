@@ -77,6 +77,8 @@ protected:
 	bool _scrollEnabled;
 	int _posScrollLeftX, _posScrollLeftY;
 	int _posScrollRightX, _posScrollRightY;
+	int _scrollReturnCursor;
+	bool _scrollMoved, _scrollPrevMoved;
 	uint32 _scrollLastTime, _scrollAccumulator;
 	float _scalePersp;
 	float _brightness;
@@ -356,6 +358,10 @@ public:
 	void setScrollEnabled(int enabled) { _scrollEnabled = enabled != 0; }
 	/** SETPOSSCROLL L/R <x> <y>: stores the two scroll callback positions. */
 	void setPosScroll(bool right, int x, int y);
+	/** Original scroll-cursor handling (0x42fae3..0x42fd0e). */
+	void updateScrollCursor(uint32 time);
+	void scrollCallbackLeft(uint32 time);
+	void scrollCallbackRight(uint32 time);
 	bool isPointRotate() const { return _pointRotate != 0; }
 	void setPointRotate(int value) { _pointRotate = (byte)value; }
 

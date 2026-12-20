@@ -176,7 +176,7 @@ public:
 
 	void setCursor(CursorMode mode) {
 		if (_cursor != mode) {
-			if (mode != kCursorItem)
+			if (mode != kCursorItem && mode != kCursorScrollLeft && mode != kCursorScrollRight)
 				_lastNonItemCursor = mode;
 			_cursor = mode;
 			_cursorVisualDirty = true;

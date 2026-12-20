@@ -157,7 +157,8 @@ int normalizeScrollX1(int value) {
 
 Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr),
 	_scrollX(0), _scrollX1(0), _scrollX2(0x178), _scrollMarginL(0x78), _scrollMarginR(0x78), _scrollDir(0), _scrollEnabled(false),
-	_posScrollLeftX(-1000), _posScrollLeftY(-1000), _posScrollRightX(-1000), _posScrollRightY(-1000), _scrollLastTime(0), _scrollAccumulator(0),
+	_posScrollLeftX(-1000), _posScrollLeftY(-1000), _posScrollRightX(-1000), _posScrollRightY(-1000),
+	_scrollReturnCursor(0), _scrollMoved(false), _scrollPrevMoved(false), _scrollLastTime(0), _scrollAccumulator(0),
 	_brightness(1.0f), _pointRotate(0),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkRefusal(false), _itemRefusalIndex(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
@@ -182,6 +183,94 @@ void Scene::setPosScroll(bool right, int x, int y) {
 	} else {
 		_posScrollLeftX = x;
 		_posScrollLeftY = y;
+	}
+}
+
+// Original FUN_0042ae80 (called from main loop when scroll-left cursor mode
+// 0x14 stays at the screen edge): sets the scroll direction and, when Jack is
+// past the R scroll point, walks him to the L point.
+void Scene::scrollCallbackLeft(uint32 time) {
+	if (!_vm->getMouse()->isModeSwitchEnabled())
+		return;
+	Jack *jack = _vm->getJack();
+	if (jack != nullptr && !jack->isTurning() &&
+			_posScrollLeftX > -1000 && _posScrollRightX > -1000) {
+		if (jack->getPosition().x > (float)_posScrollRightX)
+			jack->walkTo(Common::Point(_posScrollLeftX, _posScrollLeftY), time);
+	}
+	_scrollDir = -1;
+}
+
+// Original FUN_0042af40: mirror image of scrollCallbackLeft for mode 0x15.
+void Scene::scrollCallbackRight(uint32 time) {
+	if (!_vm->getMouse()->isModeSwitchEnabled())
+		return;
+	Jack *jack = _vm->getJack();
+	if (jack != nullptr && !jack->isTurning() &&
+			_posScrollLeftX > -1000 && _posScrollRightX > -1000) {
+		if (jack->getPosition().x < (float)_posScrollLeftX)
+			jack->walkTo(Common::Point(_posScrollRightX, _posScrollRightY), time);
+	}
+	_scrollDir = 1;
+}
+
+void Scene::updateScrollCursor(uint32 time) {
+	Mouse *mouse = _vm->getMouse();
+	const bool isSpecialScene = _id.equalsIgnoreCase("SC000D") || _id.equalsIgnoreCase("SC008B");
+	if (isSpecialScene)
+		return;
+
+	// Original 0x42fae3..0x42fbc5: normal '+' scenes switch to the SCLF/SCRG
+	// cursor when the hardware mouse enters the left 30 px / right 30 px
+	// screen edge and scrolling is possible in that direction.
+	const int rawWorldMouseX = mouse->getRawPosition().x + _scrollX;
+	const bool dialogueActive = !mouse->isModeSwitchEnabled();
+	CursorMode cursor = mouse->getCursor();
+
+	if (cursor != kCursorItem && cursor != kCursorScrollLeft && cursor != kCursorScrollRight &&
+			_scrollEnabled && !dialogueActive) {
+		if (rawWorldMouseX < _scrollX + 30 && _scrollX > _scrollX1) {
+			_scrollReturnCursor = (int)cursor;
+			mouse->setCursor(kCursorScrollLeft);
+			cursor = kCursorScrollLeft;
+		} else if (rawWorldMouseX > _scrollX + 610 && _scrollX < _scrollX2) {
+			_scrollReturnCursor = (int)cursor;
+			mouse->setCursor(kCursorScrollRight);
+			cursor = kCursorScrollRight;
+		}
+	}
+
+	// Original 0x42fbc5..0x42fd0e: while a scroll cursor is active, restore
+	// the previous cursor once the mouse leaves the edge zone or the camera
+	// can no longer move (875f08/7cc500 transition); otherwise invoke the
+	// SETPOSSCROLL callback each frame.
+	bool restoreCursor = false;
+	bool callLeft = false;
+	bool callRight = false;
+	if (cursor == kCursorScrollLeft) {
+		if (rawWorldMouseX > _scrollX + 30)
+			restoreCursor = true;
+		else if (_scrollPrevMoved && !_scrollMoved)
+			restoreCursor = true;
+		else
+			callLeft = true;
+	} else if (cursor == kCursorScrollRight) {
+		if (rawWorldMouseX < _scrollX + 610)
+			restoreCursor = true;
+		else if (_scrollPrevMoved && !_scrollMoved)
+			restoreCursor = true;
+		else
+			callRight = true;
+	}
+
+	if (cursor == kCursorScrollLeft || cursor == kCursorScrollRight) {
+		if (restoreCursor)
+			mouse->setCursor((CursorMode)_scrollReturnCursor);
+		else if (callLeft)
+			scrollCallbackLeft(time);
+		else if (callRight)
+			scrollCallbackRight(time);
+		_scrollPrevMoved = _scrollMoved;
 	}
 }
 
@@ -2191,6 +2280,9 @@ bool Scene::initialize() {
 	_scrollEnabled = false;
 	_posScrollLeftX = _posScrollLeftY = -1000;
 	_posScrollRightX = _posScrollRightY = -1000;
+	_scrollReturnCursor = 0;
+	_scrollMoved = false;
+	_scrollPrevMoved = false;
 
 	Common::String actionExt = ".PHK";
 	Common::String dataExt = ".PH2";
@@ -2299,12 +2391,18 @@ bool Scene::run() {
 	}
 	while (_scrollAccumulator >= 14) {
 		_scrollAccumulator -= 14;
+		// Original timer clears DAT_00875f08 at the start of each tick and
+		// sets it again only when the camera actually moved.
+		_scrollMoved = false;
 		if (!_scrollEnabled)
 			continue;
-		if (_scrollDir > 0 && _scrollX < _scrollX2)
+		if (_scrollDir > 0 && _scrollX < _scrollX2) {
 			_scrollX += 4;
-		else if (_scrollDir < 0 && _scrollX > _scrollX1)
+			_scrollMoved = true;
+		} else if (_scrollDir < 0 && _scrollX > _scrollX1) {
 			_scrollX -= 4;
+			_scrollMoved = true;
+		}
 	}
 
 	Inventory *inventory = _vm->getInventory();
@@ -2343,12 +2441,14 @@ bool Scene::run() {
 	_vm->getVariable("MOUSEX") = scriptMousePos.x;
 	_vm->getVariable("MOUSEY") = scriptMousePos.y;
 
-	// Original 0x43023f: normal scenes (not SC000D/SC008B) request a camera
-	// scroll when the mouse is within 20 px of the left/right screen edge.
-	if (!_id.equalsIgnoreCase("SC000D") && !_id.equalsIgnoreCase("SC008B")) {
-		if (scriptMousePos.x < _scrollX + 20)
+	// Original 0x43023f: only SC000D/SC008B (DAT_00658380 != 0) use direct
+	// mouse-edge scrolling without the scroll cursor; normal scenes go
+	// through updateScrollCursor() after macros run.
+	if (_id.equalsIgnoreCase("SC000D") || _id.equalsIgnoreCase("SC008B")) {
+		const int rawWorldMouseX = _vm->getMouse()->getRawPosition().x + _scrollX;
+		if (rawWorldMouseX < _scrollX + 20)
 			_scrollDir = -1;
-		else if (scriptMousePos.x > _scrollX + 620)
+		else if (rawWorldMouseX > _scrollX + 620)
 			_scrollDir = 1;
 	}
 
@@ -2368,6 +2468,7 @@ bool Scene::run() {
 			locked = true;
 	}
 	syncDialogueCursorMode();
+	updateScrollCursor(time);
 
 	// Original b660 case 0x76 region gates the bullet menu on an active
 	// scene, no active faces/dialogue/film and a held right button. The

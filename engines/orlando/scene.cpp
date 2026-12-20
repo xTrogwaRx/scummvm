@@ -414,8 +414,9 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 	// direction-dependent anchor tables from FUN_00427ab0 instead of the
 	// generic CIEN1 person shadow.
 	float genericScale = shadowScale;
+	Jack *jack = _vm->getJack();
+	const bool jackInsertionPair = (id == "JACK" && jack != nullptr && jack->hasInsertionShadowPair());
 	if (id == "JACK" && state.customSurface == nullptr) {
-		Jack *jack = _vm->getJack();
 		Jack::ShadowMask jackMask;
 		if (jack != nullptr && jack->getShadowMask(jackMask)) {
 			const Common::Point topLeft(
@@ -425,10 +426,11 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 			return;
 		}
 		// FUN_00427ab0 normal branch (MINSHADOW/MAXSHADOW inactive) uses
-		// CIEN1 for Jack insertions, scaled by DAT_00503700 * 0.7 (0x4f6e68)
-		// when DAT_006a29d0 == 0. The separate fade branches do not apply
-		// this 0.7 factor.
-		if (getShadowSurface(state) == _shadowSurface && !state.minActive && !state.maxActive)
+		// CIEN1, scaled by DAT_00503700 * 0.7 (0x4f6e68) only when
+		// DAT_006a29d0 == 0. JACK insertion frames with a valid shadow pair
+		// set DAT_006a29d0 = 1 (0x433797/0x4339f4), so their shadows use the
+		// full perspective scale without the 0.7 factor.
+		if (getShadowSurface(state) == _shadowSurface && !state.minActive && !state.maxActive && !jackInsertionPair)
 			genericScale = MIN(shadowScale * 0.7f, 0.99f);
 	}
 
@@ -436,6 +438,24 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 		(int)((float)anchorX - 55.0f * genericScale),
 		(int)((float)anchorY - 14.0f * genericScale));
 	graphics->drawShadow(*getShadowSurface(state), topLeft, genericScale, drawMode, &clip);
+
+	// JACK insertion frames carry a second shadow anchor (ICS fields 6/7).
+	// In the original main loop (0x4339f4..0x433c51) this draws a second CIEN1
+	// shadow through FUN_00427ab0's second layer (DAT_00558608), which is
+	// enabled by default at scene start. SC024 uses it for the officer baked
+	// into JOUT1 together with Jack and the door.
+	if (id == "JACK" && jack != nullptr) {
+		float dx2 = 0.0f, dy2 = 0.0f;
+		if (jack->getSecondInsertionShadowOffset(dx2, dy2)) {
+			const Vector2 personPos = jack->getPosition();
+			const int anchor2X = (int)(personPos.x + dx2) - _scrollX;
+			const int anchor2Y = (int)(personPos.y + dy2);
+			const Common::Point topLeft2(
+				(int)((float)anchor2X - 55.0f * shadowScale),
+				(int)((float)anchor2Y - 14.0f * shadowScale));
+			graphics->drawShadow(*getShadowSurface(state), topLeft2, shadowScale, drawMode, &clip);
+		}
+	}
 }
 
 void Scene::setShadow(const Common::String &id, int mode) {

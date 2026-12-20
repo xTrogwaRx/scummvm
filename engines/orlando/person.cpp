@@ -78,6 +78,8 @@ bool Person::load(TextParser &parser, Scene *scene) {
 			frame.offsetY = parser.readInt();
 			frame.shadowX = 0;
 			frame.shadowY = 0;
+			frame.shadowX2 = 0;
+			frame.shadowY2 = 0;
 			_framesWalk[direction].push_back(frame);
 		}
 		_dir = (FacingDirection)direction;
@@ -225,6 +227,25 @@ bool Person::getInsertionShadowOffset(float &dx, float &dy) const {
 	dx = offset.x * scale;
 	dy = offset.y * scale;
 	return true;
+}
+
+bool Person::getSecondInsertionShadowOffset(float &dx, float &dy) const {
+	if (_ins == nullptr)
+		return false;
+	Common::Point offset;
+	if (!_ins->getSecondShadowAnchorOffset(offset))
+		return false;
+	const float scale = (_scalePersp == 2.0f) ? 1.0f : _scaleDraw;
+	dx = offset.x * scale;
+	dy = offset.y * scale;
+	return true;
+}
+
+bool Person::hasInsertionShadowPair() const {
+	if (_ins == nullptr)
+		return false;
+	Common::Point first, second;
+	return _ins->getShadowAnchorOffset(first) && _ins->getSecondShadowAnchorOffset(second);
 }
 
 Common::Rect Person::getDrawRect() {

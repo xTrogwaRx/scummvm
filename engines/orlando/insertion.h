@@ -57,6 +57,7 @@ public:
 	/** Advances the insertion; returns true when a new frame was drawn. */
 	bool nextFrame(uint32 time, Person *person);
 	bool getShadowAnchorOffset(Common::Point &offset) const;
+	bool getSecondShadowAnchorOffset(Common::Point &offset) const;
 };
 
 } // End of namespace Orlando

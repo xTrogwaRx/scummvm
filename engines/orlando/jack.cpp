@@ -80,6 +80,8 @@ static PFrame readPFrame(ResourceManager *resources, GraphicsManager *graphics,
 	frame.offsetY = 0;
 	frame.shadowX = 0;
 	frame.shadowY = 0;
+	frame.shadowX2 = 0;
+	frame.shadowY2 = 0;
 
 	if (Common::File *file = resources->loadResourceFile(pbmName)) {
 		frame.surface = graphics->loadPaletteBitmap(file);
@@ -240,6 +242,8 @@ Common::Array<PFrame> Jack::loadAnimation(const char *id, const int frames) {
 		frame.offsetY = offsets->readSint16LE();
 		frame.shadowX = 0;
 		frame.shadowY = 0;
+		frame.shadowX2 = 0;
+		frame.shadowY2 = 0;
 		anim.push_back(frame);
 	}
 

@@ -54,9 +54,10 @@ enum FacingDirection {
 struct PFrame {
 	Graphics::Surface *surface;
 	int16 offsetX, offsetXFlip, offsetY;
-	// Insertion frames carry an additional shadow anchor offset (ICS fields
-	// 4 and 5, loaded at +0x720a64/+0x720a66 in the original).
+	// Insertion frames carry two shadow anchor offsets (ICS fields 4/5 and
+	// 6/7; the original Jack insertion block draws two CIEN1 shadows).
 	int16 shadowX, shadowY;
+	int16 shadowX2, shadowY2;
 };
 
 /**
@@ -109,6 +110,8 @@ public:
 	Vector2 getPosition() const { return _pos; }
 	bool isFlipped() const { return _flipped; }
 	bool getInsertionShadowOffset(float &dx, float &dy) const;
+	bool getSecondInsertionShadowOffset(float &dx, float &dy) const;
+	bool hasInsertionShadowPair() const;
 	Common::Rect getDrawRect();
 	Common::Rect getLastDrawRect() const { return _lastDrawRect; }
 	/** Pixel-accurate hit test against the last drawn frame (transparent pixels do not hit). */

@@ -64,12 +64,12 @@ bool Insertion::load(TextParser &parser, Scene *scene) {
 			frame.offsetX = parser.readInt();
 			frame.offsetXFlip = parser.readInt();
 			frame.offsetY = parser.readInt();
-			// The four remaining ICS fields: shadow anchor offset X/Y
-			// (+0x720a64/+0x720a66 in the original) and two unused values.
+			// The four remaining ICS fields are two shadow anchor offsets:
+			// JACK insertion frames draw one CIEN1 shadow at each pair.
 			frame.shadowX = parser.readInt();
 			frame.shadowY = parser.readInt();
-			parser.readInt();
-			parser.readInt();
+			frame.shadowX2 = parser.readInt();
+			frame.shadowY2 = parser.readInt();
 			_frames.push_back(frame);
 		}
 	}
@@ -97,6 +97,17 @@ bool Insertion::getShadowAnchorOffset(Common::Point &offset) const {
 		return false;
 	offset.x = (_shadowSign == 1) ? frame.shadowX : -frame.shadowX;
 	offset.y = frame.shadowY;
+	return true;
+}
+
+bool Insertion::getSecondShadowAnchorOffset(Common::Point &offset) const {
+	if (_frames.empty() || _curFrame >= _frames.size())
+		return false;
+	const PFrame &frame = _frames[_curFrame];
+	if (frame.shadowX2 >= 1000)
+		return false;
+	offset.x = (_shadowSign == 1) ? frame.shadowX2 : -frame.shadowX2;
+	offset.y = frame.shadowY2;
 	return true;
 }
 

@@ -295,6 +295,19 @@ class ScriptInterpreter {
 	 * down to a multiple of 4, matching original FUN_0041a2c0 case 0x2a).
 	 */
 	bool cmdSetShiftX(const MacroCommand &cmd);
+	/** SCROLLLEFT / SCROLLRIGHT: request camera scrolling (DAT_0055868c = -1/+1). */
+	bool cmdScrollLeft(const MacroCommand &cmd);
+	bool cmdScrollRight(const MacroCommand &cmd);
+	/** SETSCROLLX1 / SETSCROLLX2: camera scroll bounds (DAT_008fbaf8 / DAT_00503686). */
+	bool cmdSetScrollX1(const MacroCommand &cmd);
+	bool cmdSetScrollX2(const MacroCommand &cmd);
+	/** SCROLLMARGINL / SCROLLMARGINR: edge margins for automatic scrolling. */
+	bool cmdScrollMarginL(const MacroCommand &cmd);
+	bool cmdScrollMarginR(const MacroCommand &cmd);
+	/** SETPOSSCROLL <L|R> <x> <y>: scroll callback positions. */
+	bool cmdSetPosScroll(const MacroCommand &cmd);
+	/** SETSCROLL <0|1>: enables/disables the 4 px camera scroll timer. */
+	bool cmdSetScroll(const MacroCommand &cmd);
 	/**
 	 * SETCHKPRIOR <person> <enabled>
 	 * Enables or disables automatic z-order priority checks for a person.

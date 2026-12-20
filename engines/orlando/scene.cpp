@@ -142,15 +142,47 @@ int normalizeShiftX(int value) {
 	return value;
 }
 
+// SETSCROLLX1 only clamps negative values to 0 and aligns down to 4
+// (FUN_0041a2c0 case 0x30); SETSCROLLX2 also caps at 376 (case 0x31).
+int normalizeScrollX1(int value) {
+	if (value < 0)
+		return 0;
+	const int remainder = value % 4;
+	if (remainder != 0)
+		value -= remainder;
+	return value;
+}
+
 } // End of anonymous namespace
 
-Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr), _scrollX(0), _brightness(1.0f), _pointRotate(0),
+Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _pak(nullptr), _pakEx(nullptr), _background(nullptr),
+	_scrollX(0), _scrollX1(0), _scrollX2(0x178), _scrollMarginL(0x78), _scrollMarginR(0x78), _scrollDir(0), _scrollEnabled(false),
+	_posScrollLeftX(-1000), _posScrollLeftY(-1000), _posScrollRightX(-1000), _posScrollRightY(-1000), _scrollLastTime(0), _scrollAccumulator(0),
+	_brightness(1.0f), _pointRotate(0),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkRefusal(false), _itemRefusalIndex(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
 
 void Scene::setShiftX(int shiftX) {
 	_scrollX = normalizeShiftX(shiftX);
+}
+
+void Scene::setScrollX1(int x) {
+	_scrollX1 = normalizeScrollX1(x);
+}
+
+void Scene::setScrollX2(int x) {
+	_scrollX2 = normalizeShiftX(x);
+}
+
+void Scene::setPosScroll(bool right, int x, int y) {
+	if (right) {
+		_posScrollRightX = x;
+		_posScrollRightY = y;
+	} else {
+		_posScrollLeftX = x;
+		_posScrollLeftY = y;
+	}
 }
 
 bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip) {
@@ -741,6 +773,7 @@ bool Scene::loadCcg() {
 
 			if (bg.lastChar() == '+') {
 				bg.deleteLastChar();
+				_scrollEnabled = true;
 				_scrollX = normalizeShiftX(parser.readInt());
 			}
 
@@ -748,6 +781,12 @@ bool Scene::loadCcg() {
 			if (bgFile == nullptr)
 				return false;
 			_background = _vm->getGraphicsManager()->loadRawBitmap(bgFile);
+
+			// Original loader (0x447bb2): for a '+' background the maximum
+			// scroll is (background width - 640), clamped to 0..376 and aligned
+			// down to a multiple of 4.
+			if (_scrollEnabled)
+				_scrollX2 = normalizeShiftX(_background->w - 640);
 
 			while (!parser.eof()) {
 				Common::String id = parser.readString();
@@ -2141,6 +2180,18 @@ void Scene::zSort(Person *person) {
 }
 
 bool Scene::initialize() {
+	// Original scene setup (0x447a8a, 0x42be99, 0x42bd18/2d): scroll disabled
+	// by default, bounds 0..376, margins 120, no direction, POSSCROLL -1000.
+	_scrollX = 0;
+	_scrollX1 = 0;
+	_scrollX2 = 0x178;
+	_scrollMarginL = 0x78;
+	_scrollMarginR = 0x78;
+	_scrollDir = 0;
+	_scrollEnabled = false;
+	_posScrollLeftX = _posScrollLeftY = -1000;
+	_posScrollRightX = _posScrollRightY = -1000;
+
 	Common::String actionExt = ".PHK";
 	Common::String dataExt = ".PH2";
 	if (_vm->isVersionSP()) {
@@ -2212,6 +2263,9 @@ bool Scene::initialize() {
 	_macros["INIT"]->setActive(true);
 	syncDialogueCursorMode();
 
+	_scrollLastTime = _vm->getTotalPlayTime();
+	_scrollAccumulator = 0;
+
 	return true;
 }
 
@@ -2233,6 +2287,26 @@ bool Scene::canOpenInventory() const {
 bool Scene::run() {
 	uint32 time = _vm->getTotalPlayTime();
 
+	// Original 14 ms timer callback FUN_00426ba0 (0x426e57..0x426f0f):
+	// while SETSCROLL is enabled and a scroll direction is requested, move
+	// the camera 4 px per tick within the SETSCROLLX1..SETSCROLLX2 bounds.
+	if (time >= _scrollLastTime) {
+		_scrollAccumulator += time - _scrollLastTime;
+		_scrollLastTime = time;
+	} else {
+		_scrollLastTime = time;
+		_scrollAccumulator = 0;
+	}
+	while (_scrollAccumulator >= 14) {
+		_scrollAccumulator -= 14;
+		if (!_scrollEnabled)
+			continue;
+		if (_scrollDir > 0 && _scrollX < _scrollX2)
+			_scrollX += 4;
+		else if (_scrollDir < 0 && _scrollX > _scrollX1)
+			_scrollX -= 4;
+	}
+
 	Inventory *inventory = _vm->getInventory();
 	if (inventory != nullptr && !inventory->isOpen()) {
 		bool openRequested = _vm->consumeAction(OrlandoAction::Inventory);
@@ -2242,6 +2316,7 @@ bool Scene::run() {
 		if (!openRequested && mouse != nullptr && mouse->getCursor() == kCursorItem)
 			openRequested = mouse->consumeRightClick();
 		if (openRequested && canOpenInventory()) {
+			_scrollDir = 0;
 			inventory->open(this);
 			// Do not let the same right-button press close the screen
 			// immediately in Inventory::update on this frame.
@@ -2267,6 +2342,15 @@ bool Scene::run() {
 	const Common::Point scriptMousePos(screenMousePos.x + _scrollX, screenMousePos.y);
 	_vm->getVariable("MOUSEX") = scriptMousePos.x;
 	_vm->getVariable("MOUSEY") = scriptMousePos.y;
+
+	// Original 0x43023f: normal scenes (not SC000D/SC008B) request a camera
+	// scroll when the mouse is within 20 px of the left/right screen edge.
+	if (!_id.equalsIgnoreCase("SC000D") && !_id.equalsIgnoreCase("SC008B")) {
+		if (scriptMousePos.x < _scrollX + 20)
+			_scrollDir = -1;
+		else if (scriptMousePos.x > _scrollX + 620)
+			_scrollDir = 1;
+	}
 
 	updatePeriodicMacros(time);
 	updateActiveMacroAt();
@@ -2308,7 +2392,23 @@ bool Scene::run() {
 
 	// Handle player input
 	if (_vm->getJack()) {
-		_vm->getJack()->update(time, this);
+		Jack *jackActor = _vm->getJack();
+		const bool jackWasWalking = jackActor->isWalking();
+		jackActor->update(time, this);
+
+		// Original 0x431be8..0x431c9c: while Jack is walking, request a
+		// camera scroll when both Jack and his walk destination cross the
+		// SCROLLMARGINL/R thresholds. The direction persists until changed.
+		if (jackWasWalking) {
+			const float jackX = jackActor->getPosition().x;
+			const int destX = jackActor->getDestination().x;
+			const int leftBoundary = _scrollX + _scrollMarginL;
+			const int rightBoundary = _scrollX + 640 - _scrollMarginR;
+			if (jackX < leftBoundary && destX < leftBoundary)
+				_scrollDir = -1;
+			else if (jackX > rightBoundary && destX > rightBoundary)
+				_scrollDir = 1;
+		}
 
 		if (bulletConsumed) {
 			// The bullet menu consumed this frame's mouse input; do not let

@@ -108,6 +108,7 @@ public:
 	Insertion *getInsertion() { return _ins; }
 	void setInsertion(Insertion *ins) { _ins = ins; }
 	Vector2 getPosition() const { return _pos; }
+	Common::Point getDestination() const { return _dest; }
 	bool isFlipped() const { return _flipped; }
 	bool getInsertionShadowOffset(float &dx, float &dy) const;
 	bool getSecondInsertionShadowOffset(float &dx, float &dy) const;

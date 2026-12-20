@@ -91,10 +91,10 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdSetPositionEV, // SetPositionEV
 	&ScriptInterpreter::cmdUnknown, // IfMouseXM
 	&ScriptInterpreter::cmdUnknown, // IfMouseXW
-	&ScriptInterpreter::cmdUnknown, // ScrollLeft
-	&ScriptInterpreter::cmdUnknown, // ScrollRight
-	&ScriptInterpreter::cmdUnknown, // SetScrollX1
-	&ScriptInterpreter::cmdUnknown, // SetScrollX2
+	&ScriptInterpreter::cmdScrollLeft, // ScrollLeft
+	&ScriptInterpreter::cmdScrollRight, // ScrollRight
+	&ScriptInterpreter::cmdSetScrollX1, // SetScrollX1
+	&ScriptInterpreter::cmdSetScrollX2, // SetScrollX2
 	&ScriptInterpreter::cmdSetPosXY,
 	&ScriptInterpreter::cmdSetChkPrior,
 	&ScriptInterpreter::cmdBrightness,
@@ -129,8 +129,8 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdSetArea, // SetArea
 	&ScriptInterpreter::cmdSetSpecArea, // SetSpecArea
 	&ScriptInterpreter::cmdWaitToAnimaFrame,
-	&ScriptInterpreter::cmdUnknown, // ScrollMarginL
-	&ScriptInterpreter::cmdUnknown, // ScrollMarginR
+	&ScriptInterpreter::cmdScrollMarginL, // ScrollMarginL
+	&ScriptInterpreter::cmdScrollMarginR, // ScrollMarginR
 	&ScriptInterpreter::cmdOutMacro,
 	&ScriptInterpreter::cmdNormalMacro,
 	&ScriptInterpreter::cmdIff,
@@ -187,10 +187,10 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // SlapF
 	&ScriptInterpreter::cmdUnknown, // ShootF
 	&ScriptInterpreter::cmdReactiveSelf,
-	&ScriptInterpreter::cmdUnknown, // SetPosScroll
+	&ScriptInterpreter::cmdSetPosScroll, // SetPosScroll
 	&ScriptInterpreter::cmdUnknown, // ChkDistance
 	&ScriptInterpreter::cmdUnknown, // PointInWalkArea
-	&ScriptInterpreter::cmdUnknown, // SetScroll
+	&ScriptInterpreter::cmdSetScroll, // SetScroll
 	&ScriptInterpreter::cmdSetSpecShadow,
 	&ScriptInterpreter::cmdShowShadow,
 	&ScriptInterpreter::cmdShadowStatus,
@@ -901,6 +901,67 @@ bool ScriptInterpreter::cmdSetShiftX(const MacroCommand &cmd) {
 	if (cmd.args.size() < 2)
 		return true;
 	_vm->getScene()->setShiftX(toInt(cmd.args[1]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdScrollLeft(const MacroCommand &cmd) {
+	_vm->getScene()->scrollLeft();
+	return true;
+}
+
+bool ScriptInterpreter::cmdScrollRight(const MacroCommand &cmd) {
+	_vm->getScene()->scrollRight();
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetScrollX1(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->setScrollX1(getVarOrLiteral(cmd.args[1]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetScrollX2(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->setScrollX2(getVarOrLiteral(cmd.args[1]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdScrollMarginL(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->setScrollMarginL(getVarOrLiteral(cmd.args[1]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdScrollMarginR(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->setScrollMarginR(getVarOrLiteral(cmd.args[1]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetPosScroll(const MacroCommand &cmd) {
+	if (cmd.args.size() < 4)
+		return true;
+	Common::String dir = cmd.args[1];
+	dir.toUppercase();
+	bool right = false;
+	if (dir == "L")
+		right = false;
+	else if (dir == "R")
+		right = true;
+	else
+		right = getVarOrLiteral(cmd.args[1]) != 0;
+	_vm->getScene()->setPosScroll(right, getVarOrLiteral(cmd.args[2]), getVarOrLiteral(cmd.args[3]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdSetScroll(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	_vm->getScene()->setScrollEnabled(getVarOrLiteral(cmd.args[1]));
 	return true;
 }
 

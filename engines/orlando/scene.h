@@ -66,6 +66,18 @@ protected:
 
 	Graphics::Surface *_background;
 	int _scrollX, _perspYMin, _perspYMax;
+	// Original scrolling globals: DAT_008fbb1c / DAT_008fbaf8 /
+	// DAT_00503686 / DAT_008ace70 / DAT_006c28ca / DAT_0055868c /
+	// DAT_008ace72 and the SETPOSSCROLL points (DAT_008b2578/7a,
+	// DAT_006c048c/8e). The 14 ms timer at FUN_00426ba0 moves _scrollX by
+	// 4 px per callback while _scrollDir is set and scrolling is enabled.
+	int _scrollX1, _scrollX2;
+	int _scrollMarginL, _scrollMarginR;
+	int _scrollDir;
+	bool _scrollEnabled;
+	int _posScrollLeftX, _posScrollLeftY;
+	int _posScrollRightX, _posScrollRightY;
+	uint32 _scrollLastTime, _scrollAccumulator;
 	float _scalePersp;
 	float _brightness;
 	/** POINTROTATE flag (original DAT_0089cbdf): 0 allows walking turns, non-zero forces in-place ROTP turns. */
@@ -332,6 +344,18 @@ public:
 	/** SETSHIFTX: sets the scene horizontal camera/world shift. */
 	void setShiftX(int shiftX);
 	int getShiftX() const { return _scrollX; }
+	/** SCROLLLEFT / SCROLLRIGHT: sets the camera scroll direction (-1/+1). */
+	void scrollLeft() { _scrollDir = -1; }
+	void scrollRight() { _scrollDir = 1; }
+	/** SETSCROLLX1 / SETSCROLLX2: camera scroll bounds. */
+	void setScrollX1(int x);
+	void setScrollX2(int x);
+	void setScrollMarginL(int margin) { _scrollMarginL = margin; }
+	void setScrollMarginR(int margin) { _scrollMarginR = margin; }
+	/** SETSCROLL: enables/disables automatic and scripted scrolling. */
+	void setScrollEnabled(int enabled) { _scrollEnabled = enabled != 0; }
+	/** SETPOSSCROLL L/R <x> <y>: stores the two scroll callback positions. */
+	void setPosScroll(bool right, int x, int y);
 	bool isPointRotate() const { return _pointRotate != 0; }
 	void setPointRotate(int value) { _pointRotate = (byte)value; }
 

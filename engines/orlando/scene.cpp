@@ -242,8 +242,11 @@ void Scene::updateScrollCursor(uint32 time) {
 
 	// Original 0x42fbc5..0x42fd0e: while a scroll cursor is active, restore
 	// the previous cursor once the mouse leaves the edge zone or the camera
-	// can no longer move (875f08/7cc500 transition); otherwise invoke the
-	// SETPOSSCROLL callback each frame.
+	// can no longer move (875f08/7cc500 transition). The SETPOSSCROLL
+	// callbacks run only while the left mouse button is held down: the main
+	// loop checks DAT_009d7a30 (set by WM_LBUTTONDOWN 0x201, cleared by
+	// WM_LBUTTONUP 0x202 in FUN_0044ff80) at 0x42fc2d / 0x42fcd5.
+	const bool scrollClicked = mouse->getLeftButton() == kButtonPressed;
 	bool restoreCursor = false;
 	bool callLeft = false;
 	bool callRight = false;
@@ -252,14 +255,14 @@ void Scene::updateScrollCursor(uint32 time) {
 			restoreCursor = true;
 		else if (_scrollPrevMoved && !_scrollMoved)
 			restoreCursor = true;
-		else
+		else if (scrollClicked)
 			callLeft = true;
 	} else if (cursor == kCursorScrollRight) {
 		if (rawWorldMouseX < _scrollX + 610)
 			restoreCursor = true;
 		else if (_scrollPrevMoved && !_scrollMoved)
 			restoreCursor = true;
-		else
+		else if (scrollClicked)
 			callRight = true;
 	}
 
@@ -2573,7 +2576,9 @@ bool Scene::run() {
 				_dialogPressedOption = -1;
 				_dialogSelectTime = 0;
 			}
-		} else if (!locked) {
+		} else if (!locked &&
+				_vm->getMouse()->getCursor() != kCursorScrollLeft &&
+				_vm->getMouse()->getCursor() != kCursorScrollRight) {
 			const ButtonState leftButton = _vm->getMouse()->getLeftButton();
 			const Common::Point clickMousePos = _vm->getMouse()->getPosition();
 			const Common::Point sceneMousePos(clickMousePos.x + _scrollX, clickMousePos.y);

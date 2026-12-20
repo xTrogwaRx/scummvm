@@ -241,7 +241,7 @@ Common::KeymapArray OrlandoMetaEngine::initKeymaps(const char *target) const {
 		keymap->addAction(a);
 	};
 
-	addAction("INVENTORY", _("Inventory"), OrlandoAction::Inventory, "F1");
+	addAction("INVENTORY", _("Inventory (Jack's trench coat)"), OrlandoAction::Inventory, "F1");
 	addAction("INV_UP", _("Inventory: scroll up"), OrlandoAction::InventoryUp, "UP");
 	addAction("INV_DOWN", _("Inventory: scroll down"), OrlandoAction::InventoryDown, "DOWN");
 	addAction("INV_PAGE_UP", _("Inventory: page up"), OrlandoAction::InventoryPageUp, "PAGEUP");
@@ -250,12 +250,12 @@ Common::KeymapArray OrlandoMetaEngine::initKeymaps(const char *target) const {
 	addAction("INV_END", _("Inventory: last page"), OrlandoAction::InventoryEnd, "END");
 	addAction(kStandardActionSave, _("Save game"), OrlandoAction::Save, "F2");
 	addAction(kStandardActionLoad, _("Load game"), OrlandoAction::Load, "F3");
-	addAction(kStandardActionOpenMainMenu, _("Pause menu"), OrlandoAction::PauseMenu, "F4");
+	addAction(kStandardActionOpenMainMenu, _("Main menu (option menu)"), OrlandoAction::PauseMenu, "F4");
 	addAction("QUICKSAVE", _("Quick save"), OrlandoAction::QuickSave, "F5");
 	addAction("QUICKLOAD", _("Quick load"), OrlandoAction::QuickLoad, "F6");
 	addAction("QUIT", _("Quit game"), OrlandoAction::Quit, "F10");
-	addAction("MAP", _("Map"), OrlandoAction::Map, "m");
-	addAction("SKIPSCENE", _("Skip scene"), OrlandoAction::SkipScene, "BACKSPACE");
+	addAction("MAP", _("Map (city only)"), OrlandoAction::Map, "m");
+	addAction("LEAVE_LOCATION", _("Leave building / location"), OrlandoAction::LeaveLocation, "BACKSPACE");
 	addAction(kStandardActionSkip, _("Skip / close"), OrlandoAction::Skip, "ESCAPE");
 
 	return Keymap::arrayOf(keymap);

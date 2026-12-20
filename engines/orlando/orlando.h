@@ -48,7 +48,7 @@ enum class OrlandoAction : uint32 {
 	QuickLoad,
 	Quit,
 	Map,
-	SkipScene,
+	LeaveLocation,
 	Skip
 };
 

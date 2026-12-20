@@ -62,7 +62,8 @@ Common::U32String toGlyphString(const Common::String &text) {
 /**
  * Original FUN_0040cea0/FUN_0040c8e0 word wrapping. Words stay on a line while
  * the measured width (including its trailing space) is strictly less than the
- * text box width; at most five lines are drawn.
+ * text box width; the last word is measured too and moves to the next line if
+ * it does not fit. At most five lines are drawn.
  */
 Common::Array<Common::U32String> wrapGlyphText(Font *font, const Common::U32String &text, int maxWidth) {
 	Common::Array<Common::U32String> lines;
@@ -80,14 +81,12 @@ Common::Array<Common::U32String> wrapGlyphText(Font *font, const Common::U32Stri
 		const Common::U32String chunk = text.substr(pos, hasNextWord ? space - pos + 1 : text.size() - pos);
 		const Common::U32String candidate = current + chunk;
 
-		if (!hasNextWord) {
-			current = candidate;
-			pos = text.size();
-			break;
-		}
-
 		if (font->measureText(candidate) < maxWidth || current.empty()) {
 			current = candidate;
+			if (!hasNextWord) {
+				pos = text.size();
+				break;
+			}
 			pos = space + 1;
 		} else {
 			while (!current.empty() && current.lastChar() == ' ')

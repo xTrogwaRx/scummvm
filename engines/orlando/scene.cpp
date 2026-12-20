@@ -1539,6 +1539,33 @@ bool Scene::hasCursorTarget(const Common::Point &pos) {
 	return false;
 }
 
+Common::String Scene::getExitAreaNameAt(const Common::Point &pos) const {
+	// Original FUN_004247b0: scan ACE areas from the last entry backwards and
+	// return the first exit-named active area containing the point. The exit
+	// names are the six strings in the 0x502e10 table (FUN_004467f0), which
+	// FUN_00424270 also checks against the active-area list.
+	static const char *const kExitNames[] = {
+		"LEWO", "PRAWO", "DOL", "TO_IN", "UP", "TO_OUT"
+	};
+	for (int i = (int)_areas.size() - 1; i >= 0; --i) {
+		Area *area = _areas[i];
+		if (!area->isSpecActive() || !area->isActive())
+			continue;
+		bool exitName = false;
+		for (int j = 0; j < ARRAYSIZE(kExitNames); j++) {
+			if (area->getId().equalsIgnoreCase(kExitNames[j])) {
+				exitName = true;
+				break;
+			}
+		}
+		if (!exitName)
+			continue;
+		if (area->contains(pos))
+			return area->getId();
+	}
+	return Common::String();
+}
+
 bool Scene::hasAnySceneTarget(const Common::Point &pos) const {
 	// Original hover resolvers FUN_00424ea0 / FUN_004245d0 set
 	// DAT_006c6a76 when any area/object sprite is under the cursor.
@@ -2486,11 +2513,45 @@ bool Scene::run() {
 		_faceLeft == nullptr && _faceRight == nullptr;
 	const bool bulletConsumed = _vm->getMouse()->updateBulletMenu(bulletAllowed);
 
+	Mouse *mouse = _vm->getMouse();
+	const bool cursorDialogueActive = !mouse->isModeSwitchEnabled();
+
+	// Original b660 0x42d9e2..0x42db50: when the normal cursor mode is the
+	// pointer (DAT_008fbafa == 0) and the mouse hovers an active exit area,
+	// switch to the matching directional cursor (LEWO/PRAWO/DOL/TO_IN/UP/
+	// TO_OUT -> modes 0x0a/0x0b/0x0d/0x0e/0x0f/0x11). Leaving the area
+	// restores the pointer. Item, dialogue, bullet menu and scroll cursors
+	// take precedence.
+	if (!cursorDialogueActive && !mouse->isBulletMenuActive()) {
+		const CursorMode cursor = mouse->getCursor();
+		const bool isArrowCursor = cursor >= kCursorArrowLeft && cursor <= kCursorArrowOut;
+		if (cursor == kCursorPointer || isArrowCursor) {
+			const Common::Point mousePos = mouse->getPosition();
+			const Common::Point worldPos(mousePos.x + _scrollX, mousePos.y);
+			const Common::String exitArea = getExitAreaNameAt(worldPos);
+			CursorMode exitCursor = kCursorPointer;
+			if (exitArea.equalsIgnoreCase("LEWO"))
+				exitCursor = kCursorArrowLeft;
+			else if (exitArea.equalsIgnoreCase("PRAWO"))
+				exitCursor = kCursorArrowRight;
+			else if (exitArea.equalsIgnoreCase("DOL"))
+				exitCursor = kCursorArrowDown;
+			else if (exitArea.equalsIgnoreCase("TO_IN"))
+				exitCursor = kCursorArrowIn;
+			else if (exitArea.equalsIgnoreCase("UP"))
+				exitCursor = kCursorArrowUp;
+			else if (exitArea.equalsIgnoreCase("TO_OUT"))
+				exitCursor = kCursorArrowOut;
+			if (exitCursor != kCursorPointer)
+				mouse->setCursor(exitCursor);
+			else if (isArrowCursor)
+				mouse->setCursor(kCursorPointer);
+		}
+	}
+
 	// Cursor frame animations and type-change transition (FUN_00425670 /
 	// FUN_00426300). The hover animation is active only when the element or
 	// area under the cursor has a macro for the current cursor type.
-	Mouse *mouse = _vm->getMouse();
-	const bool cursorDialogueActive = !mouse->isModeSwitchEnabled();
 	bool cursorTarget = false;
 	const Common::Point hoverMousePos(mouse->getPosition().x + _scrollX, mouse->getPosition().y);
 	if (mouse->getCursor() <= kCursorTake && !cursorDialogueActive)

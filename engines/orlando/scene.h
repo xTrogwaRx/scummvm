@@ -248,6 +248,7 @@ protected:
 	bool canOpenInventory() const;
 	/** Returns true if an element/area under the cursor has a macro for the current cursor mode. */
 	bool hasCursorTarget(const Common::Point &pos);
+	Common::String getExitAreaNameAt(const Common::Point &pos) const;
 	/** Returns true if any area/person/element under the cursor is a scene target. */
 	bool hasAnySceneTarget(const Common::Point &pos) const;
 	/** Original FUN_00423f40: generic refusal when using an item on an invalid target. */

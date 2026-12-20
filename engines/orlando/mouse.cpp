@@ -826,6 +826,11 @@ Common::String Mouse::getCursorMacroName(const Common::String &id) const {
 		macroName = _vm->getHeldItemName();
 		if (macroName.empty())
 			macroName = cursorMacros[_cursor];
+	} else if (_cursor >= kCursorArrowLeft && _cursor <= kCursorArrowOut) {
+		// Directional exit cursors still act as the normal POKAZANIE pointer
+		// (original FUN_004276d0 maps modes 0..4 and defaults to POKAZANIE);
+		// the area name supplies the suffix, e.g. POKAZANIE-LEWO.
+		macroName = cursorMacros[kCursorPointer];
 	} else {
 		macroName = cursorMacros[_cursor];
 	}

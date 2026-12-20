@@ -2,7 +2,7 @@
 
 Обновлено: 2026-12-20
 Ветка: `orlando-revive`  
-HEAD на момент обновления: `c38122895aa`
+HEAD на момент обновления: `1dc25c388ac`
 Сборки: `build-orlando` (Debug), `build-orlando-rel` (RelWithDebInfo)
 
 Обозначения:
@@ -44,6 +44,7 @@ HEAD на момент обновления: `c38122895aa`
 - `WALKEFFECT`, `WAITWHILEEFFECT` — Jack-специфика/два слота, enable/volume, ожидание по звуку и логическому каналу.
 - `SHOWFACE` / `HIDEFACE` / `FACE` — `FUN_00413dc0` (отрисовка головы, рта и моргания, шаг курсора), `FUN_00406810` (signed-таблица `0x502bb0`, два ведущих и десять хвостовых нулей), `FUN_00406750` (`DAT_005036cc` = `0,2,4,3,1,2,4,3,1,3` для реплик без озвучки), `FUN_00413cc0`/`FUN_00413d40` (сторона и скрытие), глобальные `JACK`/`JACKWOJ` с подменой `JACK` → `JACKWOJ` при `JACKISWOJ`.
 - `MUSIC`, `EFFECTVOLUME`, `IFF` — соответствующие ветки оригинала и операторы; `IFF` проверен на интро.
+- Элементы с `bpp = -8` (`DAT_0085ce08`, загрузчик `0x4483a1..0x448439`) — не рисуются как статический спрайт (`FUN_0040df90` и основной цикл `0x4363a9`/`0x436759` их пропускают), а выводятся только через активную `ACI`-анимацию; для них `SETPOSITIONE` не делает немедленный блит. В порте `Element::load`/`draw` учитывают это: `SZYBY.PBM` в SC005 (`LAST=24`, без `Anima`) остаётся скрытым, а в ветке `LAST=1` появляется только после запуска `Anima SZYBY.PBM`. `SETDARKNESSANIMA` пока не портирован.
 - Простые команды без известных упрощений (отдельная сверка в отчёте не зафиксирована): `LET`, `IF`, `ENDIF`, `IFANSWER`, `INC`, `INCC`, `WAITWHILE`, `GETPERSONX`/`GETPERSONY`, `LOCK`/`UNLOCK`, `OUTMACRO`/`NORMALMACRO`, `DEACTIVESELF`, `DEACTIVEMACRO`, `GOTOscene`, `SETDIALOG`, `SETPOSXY`, `SETPERSPY`, `HIDE`, `HIDEE`/`SHOWE`, `PUNDERP`/`PUNDERE`/`POVERE`/`EOVERE`, `SETDIRWALK`, `INITFIRST`.
 
 ### Реализовано с упрощениями или неполной сверкой
@@ -70,7 +71,6 @@ HEAD на момент обновления: `c38122895aa`
 - `WALKTO` / `WALKTODIR` — прямая линия вместо pathfinding и walk-зон; направление/угол и достижение цели вычисляются эвристически.
 - `STAY` — звёздочка (`*`) просто удаляется из строки (`TODO: What does this do`), без проверки оригинальной семантики.
 - `Person::calcDrawScale` — ветка `_scalePersp == 3.0f` пустая (`// TODO`), режим масштабирования не реализован.
-- `Element::loadSurface` — отрицательный bpp (`-8`, полупрозрачность) заменён на `ABS(_bpp)`; оригинальная обработка не воспроизведена (`TODO`).
 - `GraphicsManager::drawShadowRect` — формула смешивания/bevel подобрана вручную (`TODO: Figure out the original game blending formula`).
 - `SoundManager::loadHeaderAudio` — частоты и число каналов для форматов 50–53 подобраны (`Guess format parameters`); у `GSMStream` `seek()`/`getLength()` — заглушки, интеграция `libgsm` помечена `TODO`.
 - `AvxVideo` — длительность кадра `kMsPerFrame = 980` вместо `1000` подобрана «чтобы лучше синхронизировалось» (`TODO`).

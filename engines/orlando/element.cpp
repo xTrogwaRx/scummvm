@@ -60,7 +60,12 @@ bool Element::load(TextParser &parser, Scene *scene) {
 		if (_surface == nullptr)
 			return false;
 	}
-	draw();
+	// Negative bpp (-8) elements are darkness/animation overlays such as
+	// SC005 SZYBY.PBM. The original marks them in DAT_0085ce08 (0x4483a1)
+	// and skips them in the static element loop (FUN_0040df90); they are
+	// only drawn through their active ACI animation (0x4363a9/0x436759).
+	if (_bpp > 0)
+		draw();
 	return true;
 }
 
@@ -76,6 +81,13 @@ void Element::update(uint32 time) const {
 }
 
 void Element::draw() const {
+	// Negative bpp elements have no static sprite: they are rendered only
+	// while their ACI animation is active. This keeps SC005 SZYBY.PBM (the
+	// SAM_INS windows) hidden in the LAST=24 branch where Anima is not run.
+	if (_bpp < 0 && (_anim == nullptr || !_anim->isPlaying())) {
+		_window->drawFrom(nullptr, _pos);
+		return;
+	}
 	if (_anim != nullptr) {
 		const AFrame *frame = _anim->getFrame();
 		if (frame != nullptr) {

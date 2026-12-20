@@ -82,6 +82,7 @@ void Insertion::init(bool play, bool flip, uint32 time, Person *person) {
 	_shadowSign = flip ? -1 : 1;
 	_curFrame = 0;
 	_time = time;
+	person->setInsertionDrawPos(person->getPosition());
 	person->draw(_frames[_curFrame], _flipped);
 	// This reveals hidden objects
 	person->getWindow()->setVisible(true);
@@ -129,6 +130,7 @@ bool Insertion::nextFrame(uint32 time, Person *person) {
 			_curFrame = _frames.size() - 1;
 			break;
 		}
+		person->setInsertionDrawPos(person->getPosition());
 		person->draw(_frames[_curFrame], _flipped);
 		drew = true;
 		steps++;

@@ -286,11 +286,17 @@ bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float 
 		// FUN_0042b660 instead adds the insertion frame's own shadow
 		// offsets (ICS fields 4/5) and does not apply SHIFTSHADOWP.
 		const Vector2 personPos = person->getPosition();
+		// An insertion sprite/shadow is drawn into the person's window at the
+		// position current when that frame was drawn. SETPOSITION after a
+		// finished/static insertion (SC024: SETPOSITION JACK 386 388 before
+		// STAY L) must not move the still-displayed insertion shadow to the
+		// new logical position; STAY draws the normal frame and clears _ins.
+		const Vector2 insertionPos = person->getInsertionShadowBasePos();
 		float insertDx = 0.0f;
 		float insertDy = 0.0f;
 		const bool insertionShadow = person->getInsertionShadowOffset(insertDx, insertDy);
 		if (insertionShadow) {
-			pos = Common::Point((int)(personPos.x + insertDx), (int)(personPos.y + insertDy));
+			pos = Common::Point((int)(insertionPos.x + insertDx), (int)(insertionPos.y + insertDy));
 			shiftScale = 0.0f;
 		} else {
 			pos = (Common::Point)personPos;
@@ -302,7 +308,7 @@ bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float 
 			// That global is the scene perspective scale at the person's Y,
 			// clamped to 0.1..1.0, not the sheet's fixed draw scale.
 			const float perspectiveScale = (_perspYMax != _perspYMin)
-				? (personPos.y - (float)_perspYMin) * _scalePersp / (float)(_perspYMax - _perspYMin)
+				? (insertionPos.y - (float)_perspYMin) * _scalePersp / (float)(_perspYMax - _perspYMin)
 				: 1.0f;
 			scale = CLIP(perspectiveScale, 0.1f, 1.0f);
 		} else {
@@ -571,7 +577,7 @@ void Scene::drawObjectShadow(GraphicsManager *graphics, const Common::String &id
 	if (id == "JACK" && jack != nullptr) {
 		float dx2 = 0.0f, dy2 = 0.0f;
 		if (jack->getSecondInsertionShadowOffset(dx2, dy2)) {
-			const Vector2 personPos = jack->getPosition();
+			const Vector2 personPos = jack->getInsertionShadowBasePos();
 			const int anchor2X = (int)(personPos.x + dx2) - _scrollX;
 			const int anchor2Y = (int)(personPos.y + dy2);
 			const Common::Point topLeft2(

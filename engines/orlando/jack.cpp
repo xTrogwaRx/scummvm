@@ -965,6 +965,11 @@ bool Jack::getShadowMask(ShadowMask &mask) {
 }
 
 void Jack::stay(int dir) {
+	// STAY redraws Jack's normal standing frame (FUN_00415090) and its
+	// directional shadow. The previous insertion frame (if any) is no
+	// longer displayed, so its ICS shadow anchors and second shadow must
+	// stop being used (SC024: Stay L after the inspector leaves).
+	_ins = nullptr;
 	_turning = false;
 	_turnEntries.clear();
 	_turnEntry = 0;

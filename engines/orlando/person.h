@@ -77,7 +77,7 @@ protected:
 	Scene *_scene;
 	Common::Array<PFrame> _framesWalk[kDirections];
 	Common::Array<WalkEffect> _walkEffects;
-	Vector2 _pos, _walk;
+	Vector2 _pos, _walk, _insertionDrawPos;
 	Common::Point _dest;
 	Common::Rect _lastDrawRect;
 	const Graphics::Surface *_lastDrawSurface;
@@ -86,6 +86,7 @@ protected:
 	bool _lastDrawFlipped;
 	Window *_window;
 	Insertion *_ins;
+	bool _hasInsertionDrawPos;
 	bool _flipped;
 	int _prevFacing;
 	FacingDirection _dir;
@@ -107,6 +108,13 @@ public:
 	virtual ~Person();
 	Insertion *getInsertion() { return _ins; }
 	void setInsertion(Insertion *ins) { _ins = ins; }
+	void setInsertionDrawPos(const Vector2 &pos) {
+		_insertionDrawPos = pos;
+		_hasInsertionDrawPos = true;
+	}
+	Vector2 getInsertionShadowBasePos() const {
+		return _hasInsertionDrawPos ? _insertionDrawPos : _pos;
+	}
 	Vector2 getPosition() const { return _pos; }
 	Common::Point getDestination() const { return _dest; }
 	bool isFlipped() const { return _flipped; }

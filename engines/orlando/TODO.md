@@ -2,7 +2,7 @@
 
 Обновлено: 2026-12-20
 Ветка: `orlando-revive`  
-HEAD на момент обновления: `17908f820ac`
+HEAD на момент обновления: `2e7a77218cf`
 Сборки: `build-orlando` (Debug), `build-orlando-rel` (RelWithDebInfo)
 
 Обозначения:
@@ -81,8 +81,8 @@ HEAD на момент обновления: `17908f820ac`
 
 **Явные заглушки среди известных обработчиков:**
 
-- `SETPOSITIONEV` — привязан к `cmdSetPositionE` с `TODO` (отдельной реализации нет).
-- `MOVEEP` — привязан к `cmdMoveE` с `TODO` (отдельной реализации нет).
+- `SETPOSITIONEV` — отдельный обработчик `cmdSetPositionEV`, который пишет `warning()` и вызывает fallback `cmdSetPositionE`; оригинальный case `0x6f` дополнительно обновляет дескриптор элемента (`FUN_00413310`/`FUN_00477b70`/`DAT_00b2ffe2`), отдельная точная реализация не сделана.
+- `MOVEEP` — отдельный обработчик `cmdMoveEP`, который пишет `warning()` и вызывает fallback `cmdMoveE`; оригинальный case `0x4b` меняет только координаты элемента без `FUN_00477bf0`, отдельная точная реализация не сделана.
 - `MACRODESTRUCTOR` — `cmdUnknown`; из-за него не работают отложенные цепочки `OUTREC`/`OUTPIJAK` в `SC034`/`SC044` и часть `STOPANIMANEG`/`WAITWHILEANIMA`.
 - `SAVEABLE` — `cmdUnknown`; save/load отсутствует полностью.
 - `EXTRA` — частично реализован (`1` — gun/POCISK2, `11` — compact слота 66..83, `10`/`4` — заглушки); `6`/`8` (смена облика Джека) и остальные UI-ветки не портированы. В `interp.cpp` оставлен отдельный `TODO: Extra`.

@@ -88,7 +88,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdShowE,
 	&ScriptInterpreter::cmdSetShiftX,
 	&ScriptInterpreter::cmdSetPositionE,
-	&ScriptInterpreter::cmdSetPositionE, // TODO: SetPositionEV
+	&ScriptInterpreter::cmdSetPositionEV, // SetPositionEV
 	&ScriptInterpreter::cmdUnknown, // IfMouseXM
 	&ScriptInterpreter::cmdUnknown, // IfMouseXW
 	&ScriptInterpreter::cmdUnknown, // ScrollLeft
@@ -119,7 +119,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdWaitWhile,
 	&ScriptInterpreter::cmdStay,
 	&ScriptInterpreter::cmdUnknown, // GameOver: unused
-	&ScriptInterpreter::cmdMoveE, // TODO: MoveEP
+	&ScriptInterpreter::cmdMoveEP, // MoveEP
 	&ScriptInterpreter::cmdWaitWhileAnima,
 	&ScriptInterpreter::cmdUnknown, // ShowFrameDir: unused
 	&ScriptInterpreter::cmdStayDef,
@@ -885,6 +885,11 @@ bool ScriptInterpreter::cmdSetPositionE(const MacroCommand &cmd) {
 	return true;
 }
 
+bool ScriptInterpreter::cmdSetPositionEV(const MacroCommand &cmd) {
+	warning("ScriptInterpreter: SETPOSITIONEV is using the SETPOSITIONE fallback");
+	return cmdSetPositionE(cmd);
+}
+
 bool ScriptInterpreter::cmdSetPosXY(const MacroCommand &cmd) {
 	if (cmd.args.size() < 3)
 		return true;
@@ -1060,6 +1065,11 @@ bool ScriptInterpreter::cmdMoveE(const MacroCommand &cmd) {
 	Element *e = _vm->getScene()->getElement(element);
 	e->setPosition(e->getPosition() + Common::Point(x, y));
 	return true;
+}
+
+bool ScriptInterpreter::cmdMoveEP(const MacroCommand &cmd) {
+	warning("ScriptInterpreter: MOVEEP is using the MOVEE fallback");
+	return cmdMoveE(cmd);
 }
 
 bool ScriptInterpreter::cmdWalkEffect(const MacroCommand &cmd) {

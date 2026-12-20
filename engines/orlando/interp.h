@@ -283,6 +283,11 @@ class ScriptInterpreter {
 	 * Changes an element's position.
 	 */
 	bool cmdSetPositionE(const MacroCommand &cmd);
+	/**
+	 * SETPOSITIONEV <element> <x> <y>
+	 * Approximated by cmdSetPositionE; logs a warning before delegating.
+	 */
+	bool cmdSetPositionEV(const MacroCommand &cmd);
 	bool cmdSetPosXY(const MacroCommand &cmd);
 	/**
 	 * SETSHIFTX <x>
@@ -365,6 +370,11 @@ class ScriptInterpreter {
 	 * Moves an element by a relative amount.
 	 */
 	bool cmdMoveE(const MacroCommand &cmd);
+	/**
+	 * MOVEEP <element> <x> <y>
+	 * Approximated by cmdMoveE; logs a warning before delegating.
+	 */
+	bool cmdMoveEP(const MacroCommand &cmd);
 	/**
 	 * INC <var>
 	 * Increments <var> by 1.

@@ -35,7 +35,7 @@
 
 namespace Orlando {
 
-Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _lastDrawSurface(nullptr), _lastDrawPos(0, 0), _lastDrawScale(1.0f), _lastDrawFlipped(false), _window(nullptr), _ins(nullptr), _hasInsertionDrawPos(false), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
+Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _lastDrawSurface(nullptr), _lastDrawPos(0, 0), _lastDrawScale(1.0f), _lastDrawFlipped(false), _window(nullptr), _ins(nullptr), _hasInsertionDrawPos(false), _hasInsertionShadowOffset(false), _hasSecondInsertionShadowOffset(false), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
 	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true), _shown(false) {
 }
 
@@ -213,39 +213,48 @@ void Person::addWalkEffect(int frame, const Common::String &sound, int left, int
 	_walkEffects.push_back(effect);
 }
 
-bool Person::getInsertionShadowOffset(float &dx, float &dy) const {
+void Person::cacheInsertionShadow() {
+	_hasInsertionShadowOffset = false;
+	_hasSecondInsertionShadowOffset = false;
 	if (_ins == nullptr)
-		return false;
-	Common::Point offset;
-	if (!_ins->getShadowAnchorOffset(offset))
-		return false;
+		return;
 
 	// FUN_0042b660 adds the insertion frame's shadow offsets to the person
 	// position. With the fixed draw-scale mode (SetPersonData scale == 2.0)
-	// the offsets are used as-is; otherwise they are scaled by the draw scale.
+	// the offsets are used as-is; otherwise they are scaled by the draw scale
+	// at the moment the insertion frame is drawn. The shadow belongs to that
+	// drawn frame and must not change when later commands modify
+	// SETPERSONDATA/SETPOSITION before STAY redraws the normal frame.
 	const float scale = (_scalePersp == 2.0f) ? 1.0f : _scaleDraw;
-	dx = offset.x * scale;
-	dy = offset.y * scale;
+	Common::Point offset;
+	if (_ins->getShadowAnchorOffset(offset)) {
+		_insertionShadowOffset = Vector2(offset.x * scale, offset.y * scale);
+		_hasInsertionShadowOffset = true;
+	}
+	if (_ins->getSecondShadowAnchorOffset(offset)) {
+		_secondInsertionShadowOffset = Vector2(offset.x * scale, offset.y * scale);
+		_hasSecondInsertionShadowOffset = true;
+	}
+}
+
+bool Person::getInsertionShadowOffset(float &dx, float &dy) const {
+	if (_ins == nullptr || !_hasInsertionShadowOffset)
+		return false;
+	dx = _insertionShadowOffset.x;
+	dy = _insertionShadowOffset.y;
 	return true;
 }
 
 bool Person::getSecondInsertionShadowOffset(float &dx, float &dy) const {
-	if (_ins == nullptr)
+	if (_ins == nullptr || !_hasSecondInsertionShadowOffset)
 		return false;
-	Common::Point offset;
-	if (!_ins->getSecondShadowAnchorOffset(offset))
-		return false;
-	const float scale = (_scalePersp == 2.0f) ? 1.0f : _scaleDraw;
-	dx = offset.x * scale;
-	dy = offset.y * scale;
+	dx = _secondInsertionShadowOffset.x;
+	dy = _secondInsertionShadowOffset.y;
 	return true;
 }
 
 bool Person::hasInsertionShadowPair() const {
-	if (_ins == nullptr)
-		return false;
-	Common::Point first, second;
-	return _ins->getShadowAnchorOffset(first) && _ins->getSecondShadowAnchorOffset(second);
+	return _ins != nullptr && _hasInsertionShadowOffset && _hasSecondInsertionShadowOffset;
 }
 
 Common::Rect Person::getDrawRect() {

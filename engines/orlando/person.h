@@ -78,6 +78,7 @@ protected:
 	Common::Array<PFrame> _framesWalk[kDirections];
 	Common::Array<WalkEffect> _walkEffects;
 	Vector2 _pos, _walk, _insertionDrawPos;
+	Vector2 _insertionShadowOffset, _secondInsertionShadowOffset;
 	Common::Point _dest;
 	Common::Rect _lastDrawRect;
 	const Graphics::Surface *_lastDrawSurface;
@@ -87,6 +88,7 @@ protected:
 	Window *_window;
 	Insertion *_ins;
 	bool _hasInsertionDrawPos;
+	bool _hasInsertionShadowOffset, _hasSecondInsertionShadowOffset;
 	bool _flipped;
 	int _prevFacing;
 	FacingDirection _dir;
@@ -112,6 +114,8 @@ public:
 		_insertionDrawPos = pos;
 		_hasInsertionDrawPos = true;
 	}
+	/** Freezes the insertion frame's shadow offsets/scaling at draw time. */
+	void cacheInsertionShadow();
 	Vector2 getInsertionShadowBasePos() const {
 		return _hasInsertionDrawPos ? _insertionDrawPos : _pos;
 	}

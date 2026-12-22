@@ -99,6 +99,7 @@ protected:
 	float _shadowScale;
 	bool _shadowEnabled;
 	bool _checkPriority;
+	bool _checkDistance;
 	bool _shown;
 
 	void calcDrawScale();
@@ -108,6 +109,7 @@ protected:
 public:
 	Person(const Common::String &id);
 	virtual ~Person();
+	const Common::String &getId() const { return _id; }
 	Insertion *getInsertion() { return _ins; }
 	void setInsertion(Insertion *ins) { _ins = ins; }
 	void setInsertionDrawPos(const Vector2 &pos) {
@@ -130,12 +132,17 @@ public:
 	/** Pixel-accurate hit test against the last drawn frame (transparent pixels do not hit). */
 	bool hitTest(const Common::Point &pos) const;
 	float getDrawScale() const { return _scaleDraw; }
+	/** Recomputes the perspective draw scale from the current position. */
+	void refreshDrawScale() { calcDrawScale(); }
+	const Vector2 &getVelocity() const { return _walk; }
 	float getShadowScale() const { return _shadowScale; }
 	bool hasShadow() const { return _shadowEnabled; }
 	/** True after the person's first frame has been drawn in this scene. */
 	bool isShown() const { return _shown; }
 	bool isCheckPriorityEnabled() const { return _checkPriority; }
 	void setCheckPriority(bool enabled) { _checkPriority = enabled; }
+	bool isCheckDistanceEnabled() const { return _checkDistance; }
+	void setCheckDistance(bool enabled) { _checkDistance = enabled; }
 	virtual void setPosition(const Vector2 &pos) { _pos = pos; }
 	void setPerspectiveYMin(int perspective) { _perspYMin = perspective; }
 	virtual void setScene(Scene *scene) { _scene = scene; }

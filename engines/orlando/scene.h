@@ -84,6 +84,10 @@ protected:
 	float _brightness;
 	/** POINTROTATE flag (original DAT_0089cbdf): 0 allows walking turns, non-zero forces in-place ROTP turns. */
 	byte _pointRotate;
+	/** True while any active macro is locked (original DAT_006c0488). */
+	bool _scriptLocked;
+	/** True while Jack is auto-walking to a CHKDISTANCE step-aside point (DAT_006db11d). */
+	bool _checkDistanceAutoWalk;
 	Common::Array<Common::Point> _lightSources;
 	Common::Array<Triangle> _walkRegions;
 	TextColor _textColors[3];
@@ -239,6 +243,14 @@ protected:
 	int consumeShadowUpdates(const Common::String &id, ShadowState &state, bool fallbackAdvance);
 	/** Finds the screen anchor, scale and clip for a shadow owner. */
 	bool getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip);
+	/** Reads SHIFTSHADOWP offsets without touching the shadow fade state. */
+	bool getShadowShift(const Common::String &id, int &x, int &y) const;
+	/** Original FUN_00405480: point is inside an element's walk-region quad. */
+	bool isPointInElementWalkRegion(int x, int y) const;
+	/** Original FUN_004039c0: point is inside one of the scene's walk regions. */
+	bool isPointInWalkRegion(int x, int y) const;
+	/** Original FUN_0042ad50: tagged person is close enough to block click-to-walk. */
+	bool isCheckDistanceGuardActive();
 	/** Returns the mask used by an object's shadow. */
 	Graphics::Surface *getShadowSurface(const ShadowState &state) const;
 
@@ -359,6 +371,12 @@ public:
 	void setScrollEnabled(int enabled) { _scrollEnabled = enabled != 0; }
 	/** SETPOSSCROLL L/R <x> <y>: stores the two scroll callback positions. */
 	void setPosScroll(bool right, int x, int y);
+	/**
+	 * Original FUN_0042a780: automatic CHKDISTANCE check for one person.
+	 * Makes Jack step aside when the tagged person is close, or stop Jack
+	 * while the person moves away from him.
+	 */
+	void updateCheckDistance(Person *person, uint32 time);
 	/** Original scroll-cursor handling (0x42fae3..0x42fd0e). */
 	void updateScrollCursor(uint32 time);
 	void scrollCallbackLeft(uint32 time);

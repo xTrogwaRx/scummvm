@@ -277,6 +277,183 @@ void Scene::updateScrollCursor(uint32 time) {
 	}
 }
 
+namespace {
+
+// Original FUN_0047dee0: sqrt(dx^2 + (3*dy)^2), truncated to int.
+int chkDistanceWeighted(int x1, int y1, int x2, int y2) {
+	const long long dx = (long long)x2 - x1;
+	const long long dy = (long long)y2 - y1;
+	return (int)sqrt((double)(dx * dx + (3 * dy) * (3 * dy)));
+}
+
+// Original FUN_0047de70: plain Euclidean distance, truncated to int.
+int chkDistancePlain(int x1, int y1, int x2, int y2) {
+	const long long dx = (long long)x2 - x1;
+	const long long dy = (long long)y2 - y1;
+	return (int)sqrt((double)(dx * dx + dy * dy));
+}
+
+} // End of anonymous namespace
+
+bool Scene::getShadowShift(const Common::String &id, int &x, int &y) const {
+	x = 0;
+	y = 0;
+	Common::HashMap<Common::String, ShadowState>::const_iterator i = _shadows.find(id);
+	if (i == _shadows.end())
+		return false;
+	x = i->_value.shiftX;
+	y = i->_value.shiftY;
+	return true;
+}
+
+bool Scene::isPointInElementWalkRegion(int x, int y) const {
+	const Common::Point point(x, y);
+	for (Common::HashMap<Common::String, Element*>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+		if (i->_value != nullptr && i->_value->getWalkRegion().contains(point))
+			return true;
+	}
+	return false;
+}
+
+bool Scene::isPointInWalkRegion(int x, int y) const {
+	const Common::Point point(x, y);
+	for (Common::Array<Triangle>::const_iterator i = _walkRegions.begin(); i != _walkRegions.end(); ++i) {
+		if (i->contains(point))
+			return true;
+	}
+	return false;
+}
+
+bool Scene::isCheckDistanceGuardActive() {
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr)
+		return false;
+	jack->refreshDrawScale();
+	const float threshold = 200.0f * jack->getDrawScale();
+	const int jackX = (int)jack->getPosition().x;
+	const int jackY = (int)jack->getPosition().y;
+
+	for (Common::HashMap<Common::String, Person*>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
+		Person *person = i->_value;
+		if (person == nullptr || !person->isCheckDistanceEnabled())
+			continue;
+		person->refreshDrawScale();
+		int shiftX = 0, shiftY = 0;
+		getShadowShift(i->_key, shiftX, shiftY);
+		const Vector2 pos = person->getPosition();
+		const float scale = person->getDrawScale();
+		const int px = (int)(pos.x + shiftX * scale);
+		const int py = (int)(pos.y + shiftY * scale);
+		if ((float)chkDistanceWeighted(px, py, jackX, jackY) < threshold)
+			return true;
+	}
+	return false;
+}
+
+void Scene::updateCheckDistance(Person *person, uint32 time) {
+	if (person == nullptr || _scriptLocked || !person->isCheckDistanceEnabled())
+		return;
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr || person == jack)
+		return;
+
+	// Original FUN_0042a780 receives the truncated person position plus
+	// SHIFTSHADOWP offsets scaled by the person's perspective scale, and
+	// compares the shifted point against Jack's position/scale.
+	person->refreshDrawScale();
+	jack->refreshDrawScale();
+	int shiftX = 0, shiftY = 0;
+	getShadowShift(person->getId(), shiftX, shiftY);
+	const float personScale = person->getDrawScale();
+	const Vector2 pos = person->getPosition();
+	const int px = (int)pos.x;
+	const int py = (int)pos.y;
+	const int shiftedX = (int)(px + shiftX * personScale);
+	const int shiftedY = (int)(py + shiftY * personScale);
+
+	const Vector2 jackPos = jack->getPosition();
+	const int jackX = (int)jackPos.x;
+	const int jackY = (int)jackPos.y;
+	const float jackScale = jack->getDrawScale();
+	const float threshold = 200.0f * jackScale;
+
+	if (!((float)chkDistanceWeighted(shiftedX, shiftedY, jackX, jackY) < threshold))
+		return;
+	if (_checkDistanceAutoWalk)
+		return;
+
+	const Vector2 vel = person->getVelocity();
+	const int curDist = chkDistancePlain(shiftedX, shiftedY, jackX, jackY);
+	const int nextX = (int)(px + vel.x + shiftX * personScale);
+	const int nextY = (int)(py + vel.y + shiftY * personScale);
+	const int nextDist = chkDistancePlain(nextX, nextY, jackX, jackY);
+	if (curDist < nextDist) {
+		// The person is moving away from Jack: stop Jack (FUN_00415090).
+		jack->stay();
+		return;
+	}
+
+	// The two perpendicular candidates use the same 200*scale radius as the
+	// trigger threshold; the cardinal fallback candidates use 250*scale.
+	int a = (int)(-vel.y);
+	int b = (int)vel.x;
+	if (a == 0)
+		a = 1;
+	if (b == 0)
+		b = 1;
+	const float len = (float)sqrt((double)(a * a + b * b));
+
+	const int c0x = (int)(jackPos.x + (a * threshold) / len);
+	const int c0y = (int)(jackPos.y + (b * threshold) / (len * 3.0f));
+	const int p0 = chkDistancePlain(c0x, c0y, shiftedX, shiftedY);
+
+	int a2 = (int)vel.y;
+	int b2 = (int)(-vel.x);
+	if (a2 == 0)
+		a2 = 1;
+	if (b2 == 0)
+		b2 = 1;
+	const int c1x = (int)(jackPos.x + (a2 * threshold) / len);
+	const int c1y = (int)(jackPos.y + (b2 * threshold) / (len * 3.0f));
+	const int p1 = chkDistancePlain(c1x, c1y, shiftedX, shiftedY);
+
+	const float farRadius = 250.0f * jackScale;
+	const int farRadiusInt = (int)farRadius;
+	struct Candidate {
+		int x, y, priority;
+	};
+	Candidate cand[4] = {
+		{ c0x, c0y, p0 },
+		{ c1x, c1y, p1 },
+		{ (int)(jackPos.x - farRadius), (int)jackPos.y, farRadiusInt },
+		{ (int)(jackPos.x + farRadius), (int)jackPos.y, farRadiusInt }
+	};
+
+	// Original FUN_0042a5d0 sorts the four candidates by descending priority.
+	for (int pass = 0; pass < 4; pass++) {
+		for (int j = 0; j < 3; j++) {
+			if (cand[j + 1].priority > cand[j].priority) {
+				Candidate tmp = cand[j];
+				cand[j] = cand[j + 1];
+				cand[j + 1] = tmp;
+			}
+		}
+	}
+
+	for (int i = 0; i < 4; i++) {
+		const int cx = cand[i].x;
+		const int cy = cand[i].y;
+		// Original validation order: FUN_00405480 then FUN_004039c0.
+		if (isPointInElementWalkRegion(cx, cy))
+			continue;
+		if (!isPointInWalkRegion(cx, cy))
+			continue;
+		jack->walkTo(Common::Point(cx, cy), time);
+		_checkDistanceAutoWalk = true;
+		return;
+	}
+}
+
 bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip) {
 	Person *person = (id == "JACK") ? _vm->getJack() : _persons.getValOrDefault(id, nullptr);
 	if (person != nullptr) {
@@ -2365,6 +2542,12 @@ bool Scene::initialize() {
 	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
 		i->_value->setCheckPriority(true);
 
+	// Original 0x42c028 resets the per-person CHKDISTANCE flags at scene start.
+	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
+		i->_value->setCheckDistance(false);
+	_scriptLocked = false;
+	_checkDistanceAutoWalk = false;
+
 	// The original resets DAT_007ad60c to 1 at scene start (0x42c179), so
 	// Jack's shadow is enabled by default even without SETSHADOW JACK.
 	// Scenes that want it off must issue SETSHADOW JACK 0 explicitly.
@@ -2506,6 +2689,7 @@ bool Scene::run() {
 		if (!locked && macro->isActive() && macro->isLocked())
 			locked = true;
 	}
+	_scriptLocked = locked;
 	syncDialogueCursorMode();
 	updateScrollCursor(time);
 
@@ -2569,6 +2753,10 @@ bool Scene::run() {
 		Jack *jackActor = _vm->getJack();
 		const bool jackWasWalking = jackActor->isWalking();
 		jackActor->update(time, this);
+		// Original 0x431a17 clears DAT_006db11d once Jack stops after an
+		// automatic CHKDISTANCE move.
+		if (_checkDistanceAutoWalk && !jackActor->isWalking() && !jackActor->isTurning())
+			_checkDistanceAutoWalk = false;
 
 		// Original 0x431be8..0x431c9c: while Jack is walking, request a
 		// camera scroll when both Jack and his walk destination cross the
@@ -2780,7 +2968,14 @@ bool Scene::run() {
 					if (!clicked && _vm->getMouse()->getCursor() == kCursorPointer) {
 						for (Common::Array<Triangle>::const_iterator i = _walkRegions.begin(); i != _walkRegions.end(); ++i) {
 							if (i->contains(mousePos)) {
-								_vm->getJack()->walkTo(mousePos, time);
+								// Original 42fe66 calls FUN_0042ad50; when a
+								// tagged CHKDISTANCE person is within 200*scale
+								// of Jack, the click-to-walk is ignored.
+								if (!isCheckDistanceGuardActive()) {
+									// Original 42fe76 clears DAT_006db11d.
+									_checkDistanceAutoWalk = false;
+									_vm->getJack()->walkTo(mousePos, time);
+								}
 								break;
 							}
 						}

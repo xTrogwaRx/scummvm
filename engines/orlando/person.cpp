@@ -36,7 +36,7 @@
 namespace Orlando {
 
 Person::Person(const Common::String &id) : _id(id), _scene(nullptr), _lastDrawSurface(nullptr), _lastDrawPos(0, 0), _lastDrawScale(1.0f), _lastDrawFlipped(false), _window(nullptr), _ins(nullptr), _hasInsertionDrawPos(false), _hasInsertionShadowOffset(false), _hasSecondInsertionShadowOffset(false), _flipped(false), _prevFacing(0), _dir(kDirectionS), _time(0), _delay(0),
-	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true), _shown(false) {
+	_shadowSequence(0), _walkSpeed(0), _perspYMin(0), _perspYMax(0), _curFrame(0), _dirWalk(1), _scalePersp(2.0f), _scaleDraw(1.0f), _shadowScale(1.0f), _shadowEnabled(false), _checkPriority(true), _checkDistance(false), _shown(false) {
 }
 
 Person::~Person() {
@@ -165,6 +165,9 @@ void Person::update(uint32 time, Scene *scene) {
 			// at the wrong position relative to the scene.
 			const bool arrived = ABS(_pos.x - _dest.x) < 10 && ABS(_pos.y - _dest.y) < 5;
 			setPosition(_pos + _walk * _scaleDraw);
+			// CHKDISTANCE runs right after the position update, while the
+			// person's velocity is still the walking velocity (FUN_0042a780).
+			scene->updateCheckDistance(this, time);
 			draw(_framesWalk[_dir][_curFrame], _flipped);
 			// The original draws the new frame first and then runs the overlap
 			// based priority check on the freshly drawn rectangle.
@@ -183,9 +186,10 @@ void Person::update(uint32 time, Scene *scene) {
 
 	if (_ins != nullptr) {
 		// The insertion loop in FUN_0042b660 also runs the priority check
-		// after drawing each new insertion frame.
+		// after drawing each new insertion frame, then the CHKDISTANCE check.
 		if (_ins->nextFrame(time, this))
 			scene->zSort(this);
+		scene->updateCheckDistance(this, time);
 	}
 }
 

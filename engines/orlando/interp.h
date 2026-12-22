@@ -308,6 +308,12 @@ class ScriptInterpreter {
 	bool cmdScrollMarginR(const MacroCommand &cmd);
 	/** SETPOSSCROLL <L|R> <x> <y>: scroll callback positions. */
 	bool cmdSetPosScroll(const MacroCommand &cmd);
+	/**
+	 * CHKDISTANCE <person> <0|1>
+	 * Enables/disables the automatic distance check that makes Jack step
+	 * aside (or stop) when this person gets close.
+	 */
+	bool cmdChkDistance(const MacroCommand &cmd);
 	/** SETSCROLL <0|1>: enables/disables the 4 px camera scroll timer. */
 	bool cmdSetScroll(const MacroCommand &cmd);
 	/**

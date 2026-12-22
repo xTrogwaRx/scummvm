@@ -188,7 +188,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdUnknown, // ShootF
 	&ScriptInterpreter::cmdReactiveSelf,
 	&ScriptInterpreter::cmdSetPosScroll, // SetPosScroll
-	&ScriptInterpreter::cmdUnknown, // ChkDistance
+	&ScriptInterpreter::cmdChkDistance, // ChkDistance
 	&ScriptInterpreter::cmdUnknown, // PointInWalkArea
 	&ScriptInterpreter::cmdSetScroll, // SetScroll
 	&ScriptInterpreter::cmdSetSpecShadow,
@@ -976,6 +976,19 @@ bool ScriptInterpreter::cmdSetPosScroll(const MacroCommand &cmd) {
 	else
 		right = getVarOrLiteral(cmd.args[1]) != 0;
 	_vm->getScene()->setPosScroll(right, getVarOrLiteral(cmd.args[2]), getVarOrLiteral(cmd.args[3]));
+	return true;
+}
+
+bool ScriptInterpreter::cmdChkDistance(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Person *person = _vm->getScene()->getPerson(cmd.args[1]);
+	if (person == nullptr) {
+		warning("ScriptInterpreter: Person %s not found", cmd.args[1].c_str());
+		return true;
+	}
+	// Original case 0x96 stores the byte flag in DAT_006c6aa4[personIndex].
+	person->setCheckDistance(toInt(cmd.args[2]) != 0);
 	return true;
 }
 

@@ -89,8 +89,8 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdSetShiftX,
 	&ScriptInterpreter::cmdSetPositionE,
 	&ScriptInterpreter::cmdSetPositionEV, // SetPositionEV
-	&ScriptInterpreter::cmdUnknown, // IfMouseXM
-	&ScriptInterpreter::cmdUnknown, // IfMouseXW
+	&ScriptInterpreter::cmdIfMouseXM, // IfMouseXM
+	&ScriptInterpreter::cmdIfMouseXW, // IfMouseXW
 	&ScriptInterpreter::cmdScrollLeft, // ScrollLeft
 	&ScriptInterpreter::cmdScrollRight, // ScrollRight
 	&ScriptInterpreter::cmdSetScrollX1, // SetScrollX1
@@ -811,6 +811,27 @@ bool ScriptInterpreter::cmdIf(const MacroCommand &cmd) {
 		_macro->skipIf();
 		return false;
 	}
+}
+
+bool ScriptInterpreter::cmdIfMouseXM(const MacroCommand &cmd) {
+	// Original FUN_0041a2c0 case 0x2c: skip the block when limit < MOUSEX.
+	// The world-space mouse X is stored in MOUSEX each main-loop frame.
+	const int limit = (cmd.args.size() > 1) ? toInt(cmd.args[1]) : 0;
+	const int mouseX = _vm->getVariable("MOUSEX");
+	if (mouseX <= limit)
+		return true;
+	_macro->skipIf();
+	return false;
+}
+
+bool ScriptInterpreter::cmdIfMouseXW(const MacroCommand &cmd) {
+	// Original FUN_0041a2c0 case 0x2d: skip the block when MOUSEX < limit.
+	const int limit = (cmd.args.size() > 1) ? toInt(cmd.args[1]) : 0;
+	const int mouseX = _vm->getVariable("MOUSEX");
+	if (mouseX >= limit)
+		return true;
+	_macro->skipIf();
+	return false;
 }
 
 bool ScriptInterpreter::cmdPOverE(const MacroCommand &cmd) {

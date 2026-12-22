@@ -1539,26 +1539,29 @@ bool Scene::hasCursorTarget(const Common::Point &pos) {
 	return false;
 }
 
+static bool isExitAreaName(const Common::String &id) {
+	// Exit names are the six strings in the original 0x502e10 table
+	// (FUN_004467f0 / FUN_00424270).
+	static const char *const kExitNames[] = {
+		"LEWO", "PRAWO", "DOL", "TO_IN", "UP", "TO_OUT"
+	};
+	for (int j = 0; j < ARRAYSIZE(kExitNames); j++) {
+		if (id.equalsIgnoreCase(kExitNames[j]))
+			return true;
+	}
+	return false;
+}
+
 Common::String Scene::getExitAreaNameAt(const Common::Point &pos) const {
 	// Original FUN_004247b0: scan ACE areas from the last entry backwards and
 	// return the first exit-named active area containing the point. The exit
 	// names are the six strings in the 0x502e10 table (FUN_004467f0), which
 	// FUN_00424270 also checks against the active-area list.
-	static const char *const kExitNames[] = {
-		"LEWO", "PRAWO", "DOL", "TO_IN", "UP", "TO_OUT"
-	};
 	for (int i = (int)_areas.size() - 1; i >= 0; --i) {
 		Area *area = _areas[i];
 		if (!area->isSpecActive() || !area->isActive())
 			continue;
-		bool exitName = false;
-		for (int j = 0; j < ARRAYSIZE(kExitNames); j++) {
-			if (area->getId().equalsIgnoreCase(kExitNames[j])) {
-				exitName = true;
-				break;
-			}
-		}
-		if (!exitName)
+		if (!isExitAreaName(area->getId()))
 			continue;
 		if (area->contains(pos))
 			return area->getId();
@@ -2736,23 +2739,40 @@ bool Scene::run() {
 					bool clicked = false;
 					Common::Point mousePos = sceneMousePos;
 
-					// Check if mouse is over an element
-					for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
-						if (i->_value->contains(mousePos)) {
+					// Check if the mouse is over an area (original FUN_00424330
+					// scans the ACE area list from the last entry backwards).
+					// With an arrow exit cursor, FUN_004242f0/FUN_00424270
+					// restrict the search to active exit-named areas; this
+					// lets PRAWO win over the overlapping ZAULEKL area in
+					// SC005B once the policeman is gone (UMYTY == 1).
+					const CursorMode clickCursor = _vm->getMouse()->getCursor();
+					const bool arrowCursor = clickCursor >= kCursorArrowLeft &&
+						clickCursor <= kCursorArrowOut;
+					for (int i = (int)_areas.size() - 1; i >= 0; --i) {
+						Area *area = _areas[i];
+						bool hit = false;
+						if (arrowCursor) {
+							hit = area->isSpecActive() && area->isActive() &&
+								isExitAreaName(area->getId()) && area->contains(mousePos);
+						} else {
+							hit = isAreaTarget(area, mousePos);
+						}
+						if (hit) {
 							clicked = true;
-							activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
+							activateMacro(_vm->getMouse()->getCursorMacroName(area->getId()));
 							break;
 						}
 					}
 
-					// Check if the mouse is over an area (original scans the
-					// ACE area list from the last entry backwards).
-					for (int i = (int)_areas.size() - 1; i >= 0; --i) {
-						Area *area = _areas[i];
-						if (isAreaTarget(area, mousePos)) {
-							clicked = true;
-							activateMacro(_vm->getMouse()->getCursorMacroName(area->getId()));
-							break;
+					// Check if mouse is over an element only when no area was
+					// hit (original b660 calls FUN_00424330 before FUN_00424860).
+					if (!clicked) {
+						for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+							if (i->_value->contains(mousePos)) {
+								clicked = true;
+								activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
+								break;
+							}
 						}
 					}
 

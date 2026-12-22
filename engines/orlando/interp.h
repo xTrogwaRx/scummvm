@@ -248,6 +248,8 @@ class ScriptInterpreter {
 	 * Executes block if <var> is equal to <var>.
 	 */
 	bool cmdIf(const MacroCommand &cmd);
+	bool cmdIfMouseXM(const MacroCommand &cmd);
+	bool cmdIfMouseXW(const MacroCommand &cmd);
 	/**
 	 * POVERE <person> <element>
 	 * Draws <person> over <element>.

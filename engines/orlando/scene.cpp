@@ -3302,10 +3302,15 @@ bool Scene::isSaveableForNewSave() const {
 }
 
 bool Scene::canOpenInventory() const {
-	// Original FUN_0042b660 inventory entry checks: active gameplay, no
-	// bullet menu, no active faces/dialogue, no film, and no screen fade.
+	// Original FUN_0042b660 inventory entry checks (0x43860c..0x4386b8):
+	// active gameplay, no bullet menu, no active faces, MENU != 0, no
+	// scroll movement this tick, no screen transition, no pending TAKE/item
+	// cursor, no film/dialogue/talk. Cutscene macros are normally locked
+	// (DAT_006c0488), so also refuse while a locked macro or insertion is
+	// running: during SC001's INIT cutscene F1 must not open the inventory.
 	Mouse *mouse = _vm->getMouse();
-	if (_vm->getJack() == nullptr || mouse == nullptr)
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr || mouse == nullptr)
 		return false;
 	if (mouse->isBulletMenuActive())
 		return false;
@@ -3313,6 +3318,26 @@ bool Scene::canOpenInventory() const {
 		return false;
 	if (_activeFilm != nullptr || _activeDialog != nullptr || _talkVisible)
 		return false;
+	if (_vm->getVariableValue("MENU") == 0)
+		return false;
+	if (_scrollMoved)
+		return false;
+	if (_scriptLocked)
+		return false;
+	for (Common::HashMap<Common::String, Macro *>::const_iterator i = _macros.begin(); i != _macros.end(); ++i) {
+		if (i->_value->isActive() && i->_value->isLocked())
+			return false;
+	}
+	if (Insertion *ins = jack->getInsertion()) {
+		if (ins->isPlaying())
+			return false;
+	}
+	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i) {
+		if (Insertion *ins = i->_value->getInsertion()) {
+			if (ins->isPlaying())
+				return false;
+		}
+	}
 	return true;
 }
 

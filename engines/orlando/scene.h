@@ -53,6 +53,12 @@ class Film;
 class Macro;
 class Window;
 
+/** One element walk-region quad used as an obstacle for Jack's pathfinding. */
+struct PathObstacle {
+	Quad quad;
+	Common::Point center;
+};
+
 /**
  * Represents a game room, screen, etc.
  */
@@ -88,6 +94,12 @@ protected:
 	bool _scriptLocked;
 	/** True while Jack is auto-walking to a CHKDISTANCE step-aside point (DAT_006db11d). */
 	bool _checkDistanceAutoWalk;
+	/** Jack's click/script WalkTo waypoint path (original DAT_0089d318/1a, DAT_00728108). */
+	Common::Array<Common::Point> _jackPath;
+	uint _jackPathIndex;
+	bool _jackPathActive;
+	bool _jackPathPointRotateSaved;
+	byte _jackPathPrevPointRotate;
 	Common::Array<Common::Point> _lightSources;
 	Common::Array<Triangle> _walkRegions;
 	TextColor _textColors[3];
@@ -251,6 +263,22 @@ protected:
 	bool isPointInWalkRegion(int x, int y) const;
 	/** Original FUN_0042ad50: tagged person is close enough to block click-to-walk. */
 	bool isCheckDistanceGuardActive();
+
+	/** Collects valid element walk-region quads (original 55c7b8 obstacles). */
+	void collectPathObstacles(Common::Array<PathObstacle> &obstacles) const;
+	/** Original FUN_00458730: shortest path through the scene's walk-region triangles. */
+	bool findWalkRegionPath(const Common::Point &start, const Common::Point &goal, Common::Array<Common::Point> &path) const;
+	/** Original FUN_004056e0: nearest walkable point around a position. */
+	Common::Point nearestWalkablePoint(const Common::Point &point) const;
+	/** Original FUN_00403ce0: perspective scale factor used by detour points. */
+	float pathPerspectiveFactor(int y) const;
+	/** Original FUN_00405920: routes a polyline around element obstacle quads. */
+	bool adjustPathForObstacles(Common::Array<Common::Point> &path, bool clickWalk) const;
+	/** Original FUN_00405520: sampled segment walkability/obstacle check. */
+	bool isPathSegmentClear(const Common::Point &a, const Common::Point &b, const Common::Array<PathObstacle> &obstacles) const;
+	/** Advances Jack's queued waypoint path when a waypoint is reached. */
+	void updateJackPath(uint32 time);
+	void finishJackPath();
 	/** Returns the mask used by an object's shadow. */
 	Graphics::Surface *getShadowSurface(const ShadowState &state) const;
 
@@ -377,6 +405,16 @@ public:
 	 * while the person moves away from him.
 	 */
 	void updateCheckDistance(Person *person, uint32 time);
+	/**
+	 * Starts Jack walking to a target using original walk-region pathfinding
+	 * and obstacle routing (FUN_0042a300 for click-like requests or the
+	 * script WALKTO JACK path for clickWalk == false).
+	 * @return True if a path was built; false when Jack fell back to a direct walk.
+	 */
+	bool startJackWalk(const Common::Point &target, uint32 time, bool clickWalk);
+	/** Cancels the queued Jack waypoint path without moving him. */
+	void cancelJackPath();
+	bool isJackPathActive() const { return _jackPathActive; }
 	/** Original scroll-cursor handling (0x42fae3..0x42fd0e). */
 	void updateScrollCursor(uint32 time);
 	void scrollCallbackLeft(uint32 time);

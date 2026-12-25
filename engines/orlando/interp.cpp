@@ -273,6 +273,8 @@ bool ScriptInterpreter::cmdInitFirst(const MacroCommand &cmd) {
 
 	Insertion *ins = _vm->getScene()->getInsertion(insertion);
 	Person *p = _vm->getScene()->getPerson(person);
+	if (person == "JACK")
+		_vm->getScene()->cancelJackPath();
 	p->setInsertion(ins);
 	ins->init(false, flip, _time, p);
 	_vm->getScene()->zSort(p);
@@ -432,11 +434,17 @@ bool ScriptInterpreter::cmdWalkTo(const MacroCommand &cmd) {
 
 	Person *person = _vm->getScene()->getPerson(id);
 	if (!_macro->isWaiting()) {
-		person->walkTo(Common::Point(x, y), _time);
+		if (id == "JACK") {
+			// Original interpreter case 6 uses FUN_00458730 pathfinding around
+			// walk regions and element obstacle quads (405920(0) mode).
+			_vm->getScene()->startJackWalk(Common::Point(x, y), _time, false);
+		} else {
+			person->walkTo(Common::Point(x, y), _time);
+		}
 		_macro->setWaiting(wait);
 		return !wait;
 	} else {
-		if (person->isWalking()) {
+		if (person->isWalking() || (id == "JACK" && _vm->getScene()->isJackPathActive())) {
 			return false;
 		} else {
 			_macro->setWaiting(false);
@@ -457,6 +465,8 @@ bool ScriptInterpreter::cmdRunInsertion(const MacroCommand &cmd) {
 	Insertion *ins = _vm->getScene()->getInsertion(insertion);
 	Person *p = _vm->getScene()->getPerson(person);
 	if (!_macro->isWaiting()) {
+		if (person == "JACK")
+			_vm->getScene()->cancelJackPath();
 		bool flip = false;
 		if (flipMode == 1) {
 			flip = true;
@@ -779,6 +789,8 @@ bool ScriptInterpreter::cmdWalkToDir(const MacroCommand &cmd) {
 
 	Person *person = _vm->getScene()->getPerson(id);
 	if (!_macro->isWaiting()) {
+		if (id == "JACK")
+			_vm->getScene()->cancelJackPath();
 		person->walkTo(Common::Point(x, y), _time, dir);
 		_macro->setWaiting(wait);
 		return !wait;
@@ -1248,11 +1260,13 @@ bool ScriptInterpreter::cmdStay(const MacroCommand &cmd) {
 			break;
 		}
 	}
+	_vm->getScene()->cancelJackPath();
 	_vm->getJack()->stay(newDir);
 	return true;
 }
 
 bool ScriptInterpreter::cmdStayDef(const MacroCommand &cmd) {
+	_vm->getScene()->cancelJackPath();
 	_vm->getJack()->stay();
 	return true;
 }
@@ -1360,6 +1374,7 @@ bool ScriptInterpreter::cmdLookTo(const MacroCommand &cmd) {
 
 	const int x = getVarOrLiteral(cmd.args[1]);
 	const int y = getVarOrLiteral(cmd.args[2]);
+	_vm->getScene()->cancelJackPath();
 	jack->lookTo(Common::Point(x, y), _time);
 	return true;
 }
@@ -1376,6 +1391,7 @@ bool ScriptInterpreter::cmdRotateTo(const MacroCommand &cmd) {
 	const int y = getVarOrLiteral(cmd.args[2]);
 
 	if (!_macro->isWaiting()) {
+		_vm->getScene()->cancelJackPath();
 		if (jack->rotateTo(Common::Point(x, y), _time)) {
 			_macro->setWaiting(true);
 			return false;

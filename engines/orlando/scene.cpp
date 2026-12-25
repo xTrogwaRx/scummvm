@@ -196,7 +196,7 @@ void Scene::scrollCallbackLeft(uint32 time) {
 	if (jack != nullptr && !jack->isTurning() &&
 			_posScrollLeftX > -1000 && _posScrollRightX > -1000) {
 		if (jack->getPosition().x > (float)_posScrollRightX)
-			jack->walkTo(Common::Point(_posScrollLeftX, _posScrollLeftY), time);
+			startJackWalk(Common::Point(_posScrollLeftX, _posScrollLeftY), time, true);
 	}
 	_scrollDir = -1;
 }
@@ -209,7 +209,7 @@ void Scene::scrollCallbackRight(uint32 time) {
 	if (jack != nullptr && !jack->isTurning() &&
 			_posScrollLeftX > -1000 && _posScrollRightX > -1000) {
 		if (jack->getPosition().x < (float)_posScrollLeftX)
-			jack->walkTo(Common::Point(_posScrollRightX, _posScrollRightY), time);
+			startJackWalk(Common::Point(_posScrollRightX, _posScrollRightY), time, true);
 	}
 	_scrollDir = 1;
 }
@@ -292,6 +292,231 @@ int chkDistancePlain(int x1, int y1, int x2, int y2) {
 	const long long dy = (long long)y2 - y1;
 	return (int)sqrt((double)(dx * dx + dy * dy));
 }
+
+const double kPathPi = 3.14159265358979323846;
+
+int pathDistance(const Common::Point &a, const Common::Point &b) {
+	return chkDistancePlain(a.x, a.y, b.x, b.y);
+}
+
+bool pathPointEqual(const Common::Point &a, const Common::Point &b) {
+	return a.x == b.x && a.y == b.y;
+}
+
+// Original FUN_0047dde0: orientation/turn test of three points.
+long long pathTurn(const Common::Point &a, const Common::Point &b, const Common::Point &c) {
+	return (long long)(b.x - a.x) * (c.y - b.y) -
+		(long long)(c.x - b.x) * (b.y - a.y);
+}
+
+float pathPointLineDistance(const Common::Point &p, const Common::Point &a, const Common::Point &b) {
+	const double dx = (double)b.x - a.x;
+	const double dy = (double)b.y - a.y;
+	const double len = sqrt(dx * dx + dy * dy);
+	if (len < 0.0001)
+		return (float)sqrt((double)(p.x - a.x) * (p.x - a.x) + (double)(p.y - a.y) * (p.y - a.y));
+	return (float)(fabs((double)(p.x - a.x) * dy - (double)(p.y - a.y) * dx) / len);
+}
+
+Common::Point pathProjectToLine(const Common::Point &p, const Common::Point &a, const Common::Point &b) {
+	const double dx = (double)b.x - a.x;
+	const double dy = (double)b.y - a.y;
+	const double len2 = dx * dx + dy * dy;
+	if (len2 < 0.0001)
+		return a;
+	const double t = (((double)p.x - a.x) * dx + ((double)p.y - a.y) * dy) / len2;
+	return Common::Point((int)(a.x + t * dx), (int)(a.y + t * dy));
+}
+
+// Segment intersection matching original 459060/403660 rounding (truncated).
+bool pathSegmentIntersection(const Common::Point &a, const Common::Point &b,
+		const Common::Point &c, const Common::Point &d,
+		Common::Point &out, double *outT = nullptr) {
+	const long long rx = (long long)b.x - a.x;
+	const long long ry = (long long)b.y - a.y;
+	const long long sx = (long long)d.x - c.x;
+	const long long sy = (long long)d.y - c.y;
+	const long long denom = rx * sy - ry * sx;
+	if (denom == 0)
+		return false;
+	const long long cx = (long long)c.x - a.x;
+	const long long cy = (long long)c.y - a.y;
+	const long long tNum = cx * sy - cy * sx;
+	const long long uNum = cx * ry - cy * rx;
+	if (denom > 0) {
+		if (tNum < 0 || tNum > denom || uNum < 0 || uNum > denom)
+			return false;
+	} else {
+		if (tNum > 0 || tNum < denom || uNum > 0 || uNum < denom)
+			return false;
+	}
+	const double t = (double)tNum / (double)denom;
+	out.x = (int)((double)a.x + (double)rx * t);
+	out.y = (int)((double)a.y + (double)ry * t);
+	if (outT != nullptr)
+		*outT = t;
+	return true;
+}
+
+bool pathQuadIsValidObstacle(const Quad &quad) {
+	return pathTurn(quad.p[0], quad.p[1], quad.p[2]) > 0 &&
+		pathTurn(quad.p[1], quad.p[2], quad.p[3]) > 0 &&
+		pathTurn(quad.p[2], quad.p[3], quad.p[0]) > 0;
+}
+
+// Inclusive point-in-triangle test used by the path search so shared triangle
+// edges/vertices stay usable portals between adjacent walk regions.
+bool pathTriangleContains(const Triangle &tri, const Common::Point &p) {
+	const long long a = pathTurn(tri.p[0], tri.p[1], p);
+	const long long b = pathTurn(tri.p[1], tri.p[2], p);
+	const long long c = pathTurn(tri.p[2], tri.p[0], p);
+	const bool hasNeg = a < 0 || b < 0 || c < 0;
+	const bool hasPos = a > 0 || b > 0 || c > 0;
+	return !(hasNeg && hasPos);
+}
+
+// Original FUN_00458730/4589e0 walk-region visibility search. The original
+// recursively explores the walk triangles, collecting shared vertices and
+// edge intersections between triangles; this implementation follows the same
+// branch-and-bound scheme on the port's Triangle walk regions.
+struct RegionPathSearch {
+	static const int kMaxIterations = 100000;
+	const Common::Array<Triangle> &regions;
+	Common::Point goal;
+	Common::Array<Common::Point> stack;
+	Common::Array<Common::Point> bestPath;
+	Common::Array<byte> visited;
+	int bestCost;
+	int iterations;
+
+	RegionPathSearch(const Common::Array<Triangle> &r, const Common::Point &g)
+		: regions(r), goal(g), bestCost(0x7fff), iterations(0) {
+		visited.resize(r.size());
+		for (uint i = 0; i < r.size(); i++)
+			visited[i] = 0;
+	}
+
+	int regionAt(const Common::Point &p, int start) const {
+		for (int i = start; i < (int)regions.size(); i++) {
+			if (pathTriangleContains(regions[i], p))
+				return i;
+		}
+		return -1;
+	}
+
+	bool hasUnvisitedRegion(const Common::Point &p) const {
+		for (int i = 0; i < (int)regions.size(); i++) {
+			if (!visited[i] && pathTriangleContains(regions[i], p))
+				return true;
+		}
+		return false;
+	}
+
+	void normalizeCandidates(Common::Array<Common::Point> &cands, const Common::Point &current) {
+		if (cands.empty())
+			return;
+		// Original FUN_004593f0 removes candidates within 2 px of an already
+		// kept point and sorts by distance from the current point. Unlike the
+		// original blend-to-centroid step, exact shared vertices/intersections
+		// are kept here so small overlapping walk triangles remain connected.
+		Common::Array<Common::Point> kept;
+		for (uint i = 0; i < cands.size(); i++) {
+			bool duplicate = false;
+			for (uint k = 0; k < kept.size(); k++) {
+				if (pathDistance(kept[k], cands[i]) <= 2) {
+					duplicate = true;
+					break;
+				}
+			}
+			if (!duplicate)
+				kept.push_back(cands[i]);
+		}
+		cands = kept;
+		const int n = (int)cands.size();
+		for (int pass = 0; pass < n; pass++) {
+			for (int j = 0; j + 1 < n; j++) {
+				if (pathDistance(current, cands[j + 1]) < pathDistance(current, cands[j])) {
+					Common::Point tmp = cands[j];
+					cands[j] = cands[j + 1];
+					cands[j + 1] = tmp;
+				}
+			}
+		}
+	}
+
+	void explore(const Common::Point &current, int prevCost) {
+		if (++iterations > kMaxIterations || stack.size() >= 100)
+			return;
+		int pathCost = prevCost;
+		if (!stack.empty())
+			pathCost += pathDistance(stack.back(), current);
+		stack.push_back(current);
+		const int heuristic = pathDistance(current, goal);
+		if (pathCost + heuristic < bestCost) {
+			int regionIdx = regionAt(current, 0);
+			while (regionIdx >= 0) {
+				const int i = regionIdx;
+				if (!visited[i]) {
+					visited[i] = 1;
+					const Triangle &tri = regions[i];
+					if (regionAt(goal, i) == i) {
+						const int newCost = pathCost + heuristic;
+						if (newCost < bestCost) {
+							bestCost = newCost;
+							bestPath = stack;
+							bestPath.push_back(goal);
+						}
+						visited[i] = 0;
+						break;
+					}
+
+					// Intersections of the current->goal line with this triangle's edges.
+					for (int k = 0; k < 3; k++) {
+						Common::Point inter;
+						if (pathSegmentIntersection(current, goal, tri.p[k], tri.p[(k + 1) % 3], inter)) {
+							if (!pathPointEqual(inter, current) && hasUnvisitedRegion(inter))
+								explore(inter, pathCost);
+						}
+					}
+
+					// Shared vertices/edge intersections with every other unvisited triangle.
+					Common::Array<Common::Point> cands;
+					for (int j = 0; j < (int)regions.size(); j++) {
+						if (visited[j])
+							continue;
+						const Triangle &other = regions[j];
+						for (int k = 0; k < 3; k++) {
+							const Common::Point &v = other.p[k];
+							if (regionAt(v, i) == i)
+								cands.push_back(v);
+						}
+						for (int k = 0; k < 3; k++) {
+							const Common::Point &v = tri.p[k];
+							if (regionAt(v, j) == j)
+								cands.push_back(v);
+						}
+						for (int a = 0; a < 3; a++) {
+							for (int b = 0; b < 3; b++) {
+								Common::Point inter;
+								if (pathSegmentIntersection(tri.p[a], tri.p[(a + 1) % 3],
+										other.p[b], other.p[(b + 1) % 3], inter))
+									cands.push_back(inter);
+							}
+						}
+					}
+					normalizeCandidates(cands, current);
+					for (uint k = 0; k < cands.size(); k++) {
+						if (!pathPointEqual(cands[k], current) && hasUnvisitedRegion(cands[k]))
+							explore(cands[k], pathCost);
+					}
+					visited[i] = 0;
+				}
+				regionIdx = regionAt(current, i + 1);
+			}
+		}
+		stack.pop_back();
+	}
+};
 
 } // End of anonymous namespace
 
@@ -389,6 +614,7 @@ void Scene::updateCheckDistance(Person *person, uint32 time) {
 	const int nextDist = chkDistancePlain(nextX, nextY, jackX, jackY);
 	if (curDist < nextDist) {
 		// The person is moving away from Jack: stop Jack (FUN_00415090).
+		cancelJackPath();
 		jack->stay();
 		return;
 	}
@@ -448,10 +674,486 @@ void Scene::updateCheckDistance(Person *person, uint32 time) {
 			continue;
 		if (!isPointInWalkRegion(cx, cy))
 			continue;
-		jack->walkTo(Common::Point(cx, cy), time);
+		startJackWalk(Common::Point(cx, cy), time, true);
 		_checkDistanceAutoWalk = true;
 		return;
 	}
+}
+
+void Scene::collectPathObstacles(Common::Array<PathObstacle> &obstacles) const {
+	for (Common::HashMap<Common::String, Element*>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
+		Element *element = i->_value;
+		if (element == nullptr)
+			continue;
+		// Original 0x447d2d/0x447e89 marks FLX elements with DAT_00856f6c,
+		// excluding them from obstacle collision checks.
+		if (i->_key.hasPrefix("FLX"))
+			continue;
+		Quad quad = element->getWalkRegion();
+		if (!pathQuadIsValidObstacle(quad))
+			continue;
+		PathObstacle obstacle;
+		obstacle.quad = quad;
+		// Original 44ad00 stores the intersection of the quad diagonals as
+		// the obstacle center (used to push detour corners outwards).
+		const double x1 = quad.p[0].x, y1 = quad.p[0].y;
+		const double x2 = quad.p[2].x, y2 = quad.p[2].y;
+		const double x3 = quad.p[1].x, y3 = quad.p[1].y;
+		const double x4 = quad.p[3].x, y4 = quad.p[3].y;
+		const double denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+		if (fabs(denom) > 0.0001) {
+			const double px = ((x1 * y2 - y1 * x2) * (x3 - x4) - (x1 - x2) * (x3 * y4 - y3 * x4)) / denom;
+			const double py = ((x1 * y2 - y1 * x2) * (y3 - y4) - (y1 - y2) * (x3 * y4 - y3 * x4)) / denom;
+			obstacle.center = Common::Point((int)px, (int)py);
+		} else {
+			obstacle.center = Common::Point(
+				(quad.p[0].x + quad.p[1].x + quad.p[2].x + quad.p[3].x) / 4,
+				(quad.p[0].y + quad.p[1].y + quad.p[2].y + quad.p[3].y) / 4);
+		}
+		obstacles.push_back(obstacle);
+	}
+}
+
+bool Scene::findWalkRegionPath(const Common::Point &start, const Common::Point &goal, Common::Array<Common::Point> &path) const {
+	path.clear();
+	if (_walkRegions.empty())
+		return false;
+	RegionPathSearch first(_walkRegions, goal);
+	if (first.regionAt(goal, 0) < 0)
+		return false;
+	first.explore(start, 0);
+	Common::Array<Common::Point> best = first.bestPath;
+	int bestCost = first.bestCost;
+	if (first.regionAt(start, 0) >= 0) {
+		RegionPathSearch second(_walkRegions, start);
+		second.explore(goal, 0);
+		if (!second.bestPath.empty() && second.bestCost < bestCost) {
+			best = second.bestPath;
+			for (uint i = 0; i < best.size() / 2; i++) {
+				Common::Point tmp = best[i];
+				best[i] = best[best.size() - 1 - i];
+				best[best.size() - 1 - i] = tmp;
+			}
+		}
+	}
+	if (best.empty())
+		return false;
+	path = best;
+	return true;
+}
+
+Common::Point Scene::nearestWalkablePoint(const Common::Point &point) const {
+	// Original FUN_004056e0: casts rays every 23 degrees up to 200 px and
+	// takes the first walkable point on the closest ray hit.
+	int bestDistance = 200;
+	int bestAngle = 0;
+	for (int angle = 0; angle < 360; angle += 23) {
+		const double rad = angle * kPathPi / 180.0;
+		const double c = cos(rad), s = sin(rad);
+		for (int dist = 0; dist < bestDistance; dist++) {
+			const int x = (int)(point.x + dist * c);
+			const int y = (int)(point.y + dist * s);
+			if (isPointInWalkRegion(x, y)) {
+				if (dist < bestDistance) {
+					bestDistance = dist;
+					bestAngle = angle;
+				}
+				break;
+			}
+		}
+	}
+	const double rad = bestAngle * kPathPi / 180.0;
+	return Common::Point((int)(point.x + bestDistance * cos(rad)),
+		(int)(point.y + bestDistance * sin(rad)));
+}
+
+float Scene::pathPerspectiveFactor(int y) const {
+	// Original FUN_00403ce0: perspective draw scale at Y, clamped to
+	// 0.1..1.0 and divided by 3.0 (the original 0x4f6050 constant).
+	float scale;
+	if (_perspYMax == _perspYMin) {
+		scale = 1.0f;
+	} else {
+		scale = ((float)(y - _perspYMin) * _scalePersp) / (float)(_perspYMax - _perspYMin);
+		if (scale > 1.0f)
+			scale = 1.0f;
+		else if (scale < 0.1f)
+			scale = 0.1f;
+	}
+	return scale / 3.0f;
+}
+
+bool Scene::isPathSegmentClear(const Common::Point &a, const Common::Point &b, const Common::Array<PathObstacle> &obstacles) const {
+	// Original FUN_00405520 samples the segment every 4 px and rejects it if
+	// any sample is inside an element quad or outside the walk regions.
+	const int dist = pathDistance(a, b);
+	const int steps = dist / 4;
+	for (int i = 0; i < steps; i++) {
+		const int x = a.x + (int)((long long)(b.x - a.x) * i / steps);
+		const int y = a.y + (int)((long long)(b.y - a.y) * i / steps);
+		const Common::Point p(x, y);
+		for (uint k = 0; k < obstacles.size(); k++) {
+			if (obstacles[k].quad.contains(p))
+				return false;
+		}
+		bool walkable = false;
+		for (Common::Array<Triangle>::const_iterator it = _walkRegions.begin(); it != _walkRegions.end(); ++it) {
+			if (pathTriangleContains(*it, p)) {
+				walkable = true;
+				break;
+			}
+		}
+		if (!walkable)
+			return false;
+	}
+	return true;
+}
+
+bool Scene::adjustPathForObstacles(Common::Array<Common::Point> &path, bool clickWalk) const {
+	if (path.empty())
+		return false;
+
+	// Original FUN_00403e60: drop nearly collinear path points (distance < 6).
+	bool changed = true;
+	while (changed && path.size() >= 3) {
+		changed = false;
+		for (uint i = 0; i + 2 < path.size(); i++) {
+			if (pathPointLineDistance(path[i + 1], path[i], path[i + 2]) < 6.0f) {
+				path.remove_at(i + 1);
+				changed = true;
+				break;
+			}
+		}
+	}
+
+	Common::Array<PathObstacle> obstacles;
+	collectPathObstacles(obstacles);
+
+	auto findObstacleAt = [&](const Common::Point &p) -> int {
+		for (uint i = 0; i < obstacles.size(); i++) {
+			if (obstacles[i].quad.contains(p))
+				return (int)i;
+		}
+		return -1;
+	};
+
+	// Original FUN_00404620: project a point inside an obstacle onto the
+	// nearest edge and offset it 5 px towards the outside.
+	auto projectOut = [&](const PathObstacle &ob, const Common::Point &p) -> Common::Point {
+		int bestEdge = 0;
+		float bestDist = 1.0e30f;
+		for (int e = 0; e < 4; e++) {
+			const float d = pathPointLineDistance(p, ob.quad.p[e], ob.quad.p[(e + 1) % 4]);
+			if (d < bestDist) {
+				bestDist = d;
+				bestEdge = e;
+			}
+		}
+		const Common::Point &a = ob.quad.p[bestEdge];
+		const Common::Point &b = ob.quad.p[(bestEdge + 1) % 4];
+		const Common::Point proj = pathProjectToLine(p, a, b);
+		const int dx = b.x - a.x;
+		const int dy = b.y - a.y;
+		const int outX = proj.x - 5 + (dy > 0 ? 10 : 0);
+		const int outY = proj.y - 5 + (dx < 0 ? 10 : 0);
+		return Common::Point(outX, outY);
+	};
+
+	const bool startMoved = path.size() >= 1 && findObstacleAt(path[0]) >= 0;
+	Common::Point oldStart;
+	if (startMoved) {
+		oldStart = path[0];
+		path[0] = projectOut(obstacles[findObstacleAt(path[0])], path[0]);
+	}
+
+	const bool endMoved = path.size() >= 1 && findObstacleAt(path[path.size() - 1]) >= 0;
+	Common::Point oldEnd;
+	if (endMoved) {
+		// Original 405920: click-to-walk into an obstacle is rejected; script
+		// WalkTo adjusts the goal and re-appends the original target later.
+		if (clickWalk) {
+			path.clear();
+			return false;
+		}
+		oldEnd = path[path.size() - 1];
+		path[path.size() - 1] = projectOut(obstacles[findObstacleAt(path[path.size() - 1])], path[path.size() - 1]);
+	}
+
+	// Detour point at an obstacle edge intersection, moved by 50*scale/3
+	// along the path segment back towards the outside point.
+	auto offsetIntersection = [&](const Common::Point &inter, const Common::Point &toward) -> Common::Point {
+		const double dx = (double)toward.x - inter.x;
+		const double dy = (double)toward.y - inter.y;
+		const double len = sqrt(dx * dx + dy * dy);
+		if (len < 0.0001)
+			return inter;
+		const double amount = 50.0 * pathPerspectiveFactor(inter.y);
+		return Common::Point((int)(inter.x + dx * amount / len), (int)(inter.y + dy * amount / len));
+	};
+
+	auto offsetCorner = [&](const PathObstacle &ob, int vertex) -> Common::Point {
+		const Common::Point &v = ob.quad.p[vertex];
+		const double dx = (double)v.x - ob.center.x;
+		const double dy = (double)v.y - ob.center.y;
+		const double len = sqrt(dx * dx + dy * dy);
+		if (len < 0.0001)
+			return v;
+		const double amount = 50.0 * pathPerspectiveFactor(v.y);
+		return Common::Point((int)(v.x + dx * amount / len), (int)(v.y + dy * amount / len));
+	};
+
+	auto buildDetour = [&](const PathObstacle &ob, int entryEdge, int exitEdge,
+			const Common::Point &entryPt, const Common::Point &exitPt,
+			bool forward, Common::Array<Common::Point> &result) {
+		result.clear();
+		result.push_back(entryPt);
+		if (forward) {
+			// Original FUN_004049c0: walk vertices from entryEdge+1 to exitEdge.
+			int v = (entryEdge + 1) & 3;
+			while (true) {
+				result.push_back(offsetCorner(ob, v));
+				if (v == exitEdge)
+					break;
+				v = (v + 1) & 3;
+			}
+		} else {
+			// Original FUN_00404d80: walk vertices backwards from entryEdge to exitEdge+1.
+			int v = entryEdge;
+			const int last = (exitEdge + 1) & 3;
+			while (true) {
+				result.push_back(offsetCorner(ob, v));
+				if (v == last)
+					break;
+				v = (v + 3) & 3;
+			}
+		}
+		result.push_back(exitPt);
+	};
+
+	auto detourCost = [&](const Common::Array<Common::Point> &detour) -> int {
+		int cost = 0;
+		for (uint i = 0; i + 1 < detour.size(); i++) {
+			cost += pathDistance(detour[i], detour[i + 1]);
+			if (!isPointInWalkRegion(detour[i].x, detour[i].y))
+				cost += 2000;
+		}
+		return cost;
+	};
+
+	// Original 405920 main loop: replace each obstacle crossing with the
+	// shorter of the two corner detours around that obstacle.
+	int lastObstacle = -1;
+	int i = 0;
+	while (i + 1 < (int)path.size()) {
+		double bestT = 2.0;
+		int hitObstacle = -1;
+		int hitEdge = -1;
+		Common::Point hitInter;
+		for (int oi = 0; oi < (int)obstacles.size(); oi++) {
+			if (oi == lastObstacle)
+				continue;
+			const PathObstacle &ob = obstacles[oi];
+			for (int e = 0; e < 4; e++) {
+				Common::Point inter;
+				double t;
+				if (pathSegmentIntersection(path[i], path[i + 1], ob.quad.p[e], ob.quad.p[(e + 1) % 4], inter, &t)) {
+					if (t < bestT) {
+						bestT = t;
+						hitObstacle = oi;
+						hitEdge = e;
+						hitInter = inter;
+					}
+				}
+			}
+		}
+		if (hitObstacle < 0) {
+			i++;
+			continue;
+		}
+
+		int exitSeg = -1;
+		int exitEdge = -1;
+		Common::Point exitInter;
+		const PathObstacle &ob = obstacles[hitObstacle];
+		for (int s = i; s + 1 < (int)path.size() && exitSeg < 0; s++) {
+			double segBest = 2.0;
+			int segEdge = -1;
+			Common::Point segInter;
+			for (int e = 0; e < 4; e++) {
+				if (s == i && e == hitEdge)
+					continue;
+				Common::Point inter;
+				double t;
+				if (pathSegmentIntersection(path[s], path[s + 1], ob.quad.p[e], ob.quad.p[(e + 1) % 4], inter, &t)) {
+					if (s == i && t <= bestT + 0.000001)
+						continue;
+					if (t < segBest) {
+						segBest = t;
+						segEdge = e;
+						segInter = inter;
+					}
+				}
+			}
+			if (segEdge >= 0) {
+				exitSeg = s;
+				exitEdge = segEdge;
+				exitInter = segInter;
+			}
+		}
+		if (exitSeg < 0) {
+			// Defensive fallback: skip the obstacle for this segment rather
+			// than looping forever on degenerate geometry.
+			i++;
+			continue;
+		}
+
+		const Common::Point entryPt = offsetIntersection(hitInter, path[i]);
+		const Common::Point exitPt = offsetIntersection(exitInter, path[exitSeg + 1]);
+		Common::Array<Common::Point> forwardDetour, backwardDetour;
+		buildDetour(ob, hitEdge, exitEdge, entryPt, exitPt, true, forwardDetour);
+		buildDetour(ob, hitEdge, exitEdge, entryPt, exitPt, false, backwardDetour);
+		Common::Array<Common::Point> detour;
+		if (detourCost(forwardDetour) < detourCost(backwardDetour))
+			detour = forwardDetour;
+		else
+			detour = backwardDetour;
+		const int detourCount = (int)detour.size();
+		if (detourCount <= 0) {
+			i++;
+			continue;
+		}
+
+		// Original 403f70 removes old points i+1..exitSeg, then 403fd0 inserts
+		// the detour points after index i.
+		for (int k = exitSeg; k >= i + 1; k--)
+			path.remove_at(k);
+		for (int k = 0; k < detourCount; k++)
+			path.insert_at(i + 1 + k, detour[k]);
+		lastObstacle = hitObstacle;
+		i += detourCount;
+	}
+
+	// Original 405520 simplification: skip intermediate points when the
+	// direct segment is clear of obstacles and stays inside walk regions.
+	for (int base = 0; base + 2 < (int)path.size(); base++) {
+		int j = base;
+		while (j < (int)path.size() - 2) {
+			if (isPathSegmentClear(path[base], path[j + 2], obstacles)) {
+				const int removeCount = j - base + 1;
+				for (int k = 0; k < removeCount; k++)
+					path.remove_at(base + 1);
+				j = base;
+			} else {
+				j++;
+			}
+		}
+	}
+
+	if (startMoved)
+		path.insert_at(0, oldStart);
+	if (endMoved)
+		path.push_back(oldEnd);
+	return !path.empty();
+}
+
+void Scene::cancelJackPath() {
+	if (_jackPathPointRotateSaved) {
+		_pointRotate = _jackPathPrevPointRotate;
+		_jackPathPointRotateSaved = false;
+	}
+	_jackPath.clear();
+	_jackPathIndex = 0;
+	_jackPathActive = false;
+}
+
+void Scene::finishJackPath() {
+	cancelJackPath();
+}
+
+void Scene::updateJackPath(uint32 time) {
+	if (!_jackPathActive)
+		return;
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr) {
+		cancelJackPath();
+		return;
+	}
+	if (jack->isTurning() || jack->isWalking())
+		return;
+	if (jack->getInsertion() != nullptr) {
+		cancelJackPath();
+		return;
+	}
+	while (_jackPathActive && _jackPathIndex < _jackPath.size()) {
+		const Common::Point target = _jackPath[_jackPathIndex];
+		// Original 0x4319af snaps Jack exactly onto the reached waypoint.
+		jack->setPosition(Vector2(target.x, target.y));
+		if (_jackPathIndex + 1 < _jackPath.size()) {
+			_jackPathIndex++;
+			jack->walkTo(_jackPath[_jackPathIndex], time);
+			if (jack->isTurning() || jack->isWalking())
+				return;
+			// Jack::walkTo early-out (already inside arrival threshold):
+			// continue to the next waypoint immediately (original 7b8e30).
+		} else {
+			finishJackPath();
+			return;
+		}
+	}
+}
+
+bool Scene::startJackWalk(const Common::Point &target, uint32 time, bool clickWalk) {
+	Jack *jack = _vm->getJack();
+	if (jack == nullptr)
+		return false;
+	cancelJackPath();
+
+	const Common::Point originalStart((int)jack->getPosition().x, (int)jack->getPosition().y);
+	Common::Point start = originalStart;
+	Common::Point goal = target;
+	Common::Array<Common::Point> path;
+	bool startAdjusted = false;
+	bool found = findWalkRegionPath(start, goal, path);
+	if (!found) {
+		// Original 42a300/41b1d8: if pathfinding fails, snap the start to the
+		// nearest walkable point via 4056e0 and retry.
+		start = nearestWalkablePoint(originalStart);
+		startAdjusted = true;
+		found = findWalkRegionPath(start, goal, path);
+	}
+	if (!found) {
+		// Original fallback: walk directly to the requested target.
+		jack->walkTo(target, time);
+		return false;
+	}
+
+	if (!adjustPathForObstacles(path, clickWalk)) {
+		// Click-to-walk into an obstacle is rejected (405920(1) clears the
+		// path); script WalkTo keeps the adjusted path.
+		if (!clickWalk)
+			jack->walkTo(target, time);
+		return false;
+	}
+	if (startAdjusted)
+		path.insert_at(0, originalStart);
+	if (path.size() < 2) {
+		jack->walkTo(target, time);
+		return false;
+	}
+
+	// Click-to-walk multi-segment paths force POINTROTATE at 42a4a3 and
+	// restore the previous value when the path finishes (0x431a25).
+	if (clickWalk && path.size() > 2) {
+		_jackPathPrevPointRotate = _pointRotate;
+		_jackPathPointRotateSaved = true;
+		_pointRotate = 1;
+	}
+	_jackPath = path;
+	_jackPathIndex = 1;
+	_jackPathActive = true;
+	jack->walkTo(_jackPath[_jackPathIndex], time);
+	updateJackPath(time);
+	return true;
 }
 
 bool Scene::getShadowTarget(const Common::String &id, Common::Point &pos, float &scale, float &shiftScale, Common::Rect &clip) {
@@ -2547,6 +3249,10 @@ bool Scene::initialize() {
 		i->_value->setCheckDistance(false);
 	_scriptLocked = false;
 	_checkDistanceAutoWalk = false;
+	_jackPath.clear();
+	_jackPathIndex = 0;
+	_jackPathActive = false;
+	_jackPathPointRotateSaved = false;
 
 	// The original resets DAT_007ad60c to 1 at scene start (0x42c179), so
 	// Jack's shadow is enabled by default even without SETSHADOW JACK.
@@ -2753,6 +3459,7 @@ bool Scene::run() {
 		Jack *jackActor = _vm->getJack();
 		const bool jackWasWalking = jackActor->isWalking();
 		jackActor->update(time, this);
+		updateJackPath(time);
 		// Original 0x431a17 clears DAT_006db11d once Jack stops after an
 		// automatic CHKDISTANCE move.
 		if (_checkDistanceAutoWalk && !jackActor->isWalking() && !jackActor->isTurning())
@@ -2974,7 +3681,7 @@ bool Scene::run() {
 								if (!isCheckDistanceGuardActive()) {
 									// Original 42fe76 clears DAT_006db11d.
 									_checkDistanceAutoWalk = false;
-									_vm->getJack()->walkTo(mousePos, time);
+									startJackWalk(mousePos, time, true);
 								}
 								break;
 							}

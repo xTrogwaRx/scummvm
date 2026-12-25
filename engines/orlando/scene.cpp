@@ -3653,8 +3653,18 @@ bool Scene::run() {
 							hit = isAreaTarget(area, mousePos);
 						}
 						if (hit) {
-							clicked = true;
-							activateMacro(_vm->getMouse()->getCursorMacroName(area->getId()));
+							// Original FUN_00424330 (0x424330) only consumes the
+							// click if the cursor-prefixed area macro exists
+							// (FUN_0040d850), or for the special WALKAREA blocker.
+							// Areas without a macro (e.g. SC014 DYWAN carpet used
+							// only by PInArea) fall through to ground walking.
+							const Common::String macroId = _vm->getMouse()->getCursorMacroName(area->getId());
+							if (getMacro(macroId) != nullptr) {
+								clicked = true;
+								activateMacro(macroId);
+							} else if (!arrowCursor && area->getId().equalsIgnoreCase("WALKAREA")) {
+								clicked = true;
+							}
 							break;
 						}
 					}
@@ -3664,8 +3674,15 @@ bool Scene::run() {
 					if (!clicked) {
 						for (Common::HashMap<Common::String, Element *>::const_iterator i = _elements.begin(); i != _elements.end(); ++i) {
 							if (i->_value->contains(mousePos)) {
-								clicked = true;
-								activateMacro(_vm->getMouse()->getCursorMacroName(i->_value->getId()));
+								// Original FUN_00424860 (0x424860) likewise
+								// requires a matching cursor-prefixed macro; a
+								// static element without one must not block
+								// clicking the walk region behind/under it.
+								const Common::String macroId = _vm->getMouse()->getCursorMacroName(i->_value->getId());
+								if (getMacro(macroId) != nullptr) {
+									clicked = true;
+									activateMacro(macroId);
+								}
 								break;
 							}
 						}

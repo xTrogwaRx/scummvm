@@ -26,7 +26,6 @@
 #include "common/rect.h"
 #include "common/translation.h"
 #include "graphics/surface.h"
-#include "gui/saveload.h"
 
 #include "orlando/main_menu.h"
 #include "orlando/orlando.h"
@@ -156,8 +155,8 @@ bool MainMenu::run() {
 	}
 	kUiButton.translate(0, 38);
 	if (graphics->drawButton(ru ? "Pfuhepbnm" : "Load game", kUiButton, _textColors[1])) {
-		GUI::SaveLoadChooser dialog = GUI::SaveLoadChooser(_("Load game:"), _("Load"), false);
-		dialog.runModalWithCurrentTarget();
+		if (_vm->loadGameDialog())
+			return true;
 	}
 	kUiButton.translate(0, 38);
 	if (graphics->drawButton(ru ? "Ds\xF5" "jl" : "Exit", kUiButton, _textColors[1])) {

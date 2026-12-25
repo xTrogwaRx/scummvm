@@ -110,6 +110,8 @@ public:
 	void playMusic(const Common::String &filename, int fadeOut = 0, int fadeIn = 0);
 	/** Stops the current music track. */
 	void stopMusic();
+	/** Returns the currently playing music filename, or empty if none. */
+	const Common::String &getCurrentMusic() const { return _currentMusic; }
 	/** Updates music fade-in/fade-out. Called once per frame. */
 	void update();
 	/**

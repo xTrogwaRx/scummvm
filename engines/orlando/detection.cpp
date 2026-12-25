@@ -193,19 +193,22 @@ public:
 	}
 
 	bool hasFeature(MetaEngineFeature f) const override;
+	int getAutosaveSlot() const override { return -1; }
 	Common::Error createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const override;
 	Common::KeymapArray initKeymaps(const char *target) const override;
 	GUI::OptionsContainerWidget *buildEngineOptionsWidget(GUI::GuiObject *boss, const Common::String &name, const Common::String &target) const override;
 };
 
 bool OrlandoMetaEngine::hasFeature(MetaEngineFeature f) const {
-	return false;
+	return MetaEngine::hasFeature(f);
 }
 
 bool Orlando::OrlandoEngine::hasFeature(EngineFeature f) const {
 	return (f == kSupportsReturnToLauncher ||
 			f == kSupportsSubtitleOptions ||
-			f == kSupportsChangingOptionsDuringRuntime);
+			f == kSupportsChangingOptionsDuringRuntime ||
+			f == kSupportsLoadingDuringRuntime ||
+			f == kSupportsSavingDuringRuntime);
 }
 
 Common::Error OrlandoMetaEngine::createInstance(OSystem *syst, Engine **engine, const ADGameDescription *desc) const {

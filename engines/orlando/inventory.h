@@ -110,6 +110,13 @@ public:
 	bool addItem(const Common::String &name, Graphics::Surface *surface);
 	/** Loads the item bitmap from the current scene/global archives and adds it. */
 	bool addItemFromScene(const Common::String &name, Scene *scene);
+	/** Restores a saved item directly into its original slot (takes ownership). */
+	bool restoreItemAt(const Common::String &name, Graphics::Surface *surface, int slot);
+	/** Restores a saved held item and item cursor (takes ownership). */
+	void restoreHeldItem(const Common::String &name, Graphics::Surface *surface);
+	/** Save-state helpers. */
+	bool getSlotItem(int slot, Common::String &name) const;
+	const Graphics::Surface *getSlotSurface(int slot) const;
 	/** Removes an item from the inventory. */
 	bool removeItem(const Common::String &name, bool clearHeldIfMatch = true);
 	/** TAKE: stows a previous held item, then puts the named item on the cursor. */

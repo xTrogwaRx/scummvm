@@ -331,6 +331,8 @@ class ScriptInterpreter {
 	 * Scales the PBM element's palette brightness in place.
 	 */
 	bool cmdBrightnessE(const MacroCommand &cmd);
+	/** SAVABLE <0/1>: controls whether the current scene can be saved. */
+	bool cmdSaveAble(const MacroCommand &cmd);
 	/** SHADOWBY <file> <x> <y> <mode> */
 	bool cmdShadowBy(const MacroCommand &cmd);
 	/** SETSHADOW <object> <mode> */

@@ -198,7 +198,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdShadowOne, // ShadowOne
 	&ScriptInterpreter::cmdItemPresent, // ItemPresent
 	&ScriptInterpreter::cmdIgnoreArea, // IgnoreArea
-	&ScriptInterpreter::cmdUnknown, // SaveAble
+	&ScriptInterpreter::cmdSaveAble, // SaveAble
 	&ScriptInterpreter::cmdUnknown, // ExitToDos: unused
 	&ScriptInterpreter::cmdUnknown, // AnyKey: unused
 };
@@ -1680,6 +1680,16 @@ bool ScriptInterpreter::cmdPinArea(const MacroCommand &cmd) {
 	const Vector2 pos = person->getPosition();
 	const Common::Point point((int)pos.x, (int)pos.y);
 	_vm->getVariable(cmd.args[4]) = scene->isPointInArea(area, point) ? 1 : 0;
+	return true;
+}
+
+bool ScriptInterpreter::cmdSaveAble(const MacroCommand &cmd) {
+	if (cmd.args.size() < 2)
+		return true;
+	// Original FUN_0041a2c0 case 0xa0 (0x421b8f): stores the low byte of the
+	// first argument in DAT_0087686e. Scripts only use 0/1.
+	if (Scene *scene = _vm->getScene())
+		scene->setSaveable((byte)toInt(cmd.args[1]) != 0);
 	return true;
 }
 

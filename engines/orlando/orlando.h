@@ -92,6 +92,16 @@ public:
 	bool newGame();
 	void gotoScene(Scene *scene);
 
+	// ScummVM save/load integration. The on-disk format mirrors the fields
+	// stored by the original FUN_00408560/FUN_00409090: scene id, variables,
+	// inventory (with item bitmaps), music and mode. Loading re-enters the
+	// scene from scratch so PRE/INIT rebuild object state from variables.
+	Common::Error saveGameStream(Common::WriteStream *stream, bool isAutosave = false) override;
+	Common::Error loadGameStream(Common::SeekableReadStream *stream) override;
+	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+	bool canLoadGameStateCurrently(Common::U32String *msg = nullptr) override;
+	int getAutosaveSlot() const override { return -1; }
+
 	GraphicsManager *getGraphicsManager() { return _graphics; }
 	ResourceManager *getResourceManager() { return _resources; }
 	SoundManager *getSoundManager() { return _sound; }
@@ -101,6 +111,7 @@ public:
 	Common::String getHeldItemName() const;
 	Scene *getScene() { return _scene; }
 	int &getVariable(const Common::String &id) { return _vars[id]; }
+	int getVariableValue(const Common::String &id) const { return _vars.getValOrDefault(id, 0); }
 	Jack *getJack() { return _jack; }
 	uint32 getBlinkFrameCounter() const { return _blinkFrameCounter; }
 	void advanceBlinkFrameCounter() { _blinkFrameCounter++; }

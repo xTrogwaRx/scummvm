@@ -165,6 +165,42 @@ bool Inventory::addItemFromScene(const Common::String &name, Scene *scene) {
 	return addOwnedSurface(name, surface);
 }
 
+bool Inventory::restoreItemAt(const Common::String &name, Graphics::Surface *surface, int slot) {
+	if (slot < 0 || slot >= kSlotCount || _slots[slot].active) {
+		destroySurface(surface);
+		return false;
+	}
+	return addOwnedSurface(name, surface, slot);
+}
+
+void Inventory::restoreHeldItem(const Common::String &name, Graphics::Surface *surface) {
+	retireSurface(_heldSurface);
+	_heldSurface = surface;
+	_heldName = name;
+	_holding = !name.empty();
+	if (_vm->getMouse() != nullptr) {
+		if (_holding) {
+			_vm->getMouse()->setItemCursorSurface(_heldSurface);
+			_vm->getMouse()->setCursor(kCursorItem);
+		} else {
+			_vm->getMouse()->setItemCursorSurface(nullptr);
+		}
+	}
+}
+
+bool Inventory::getSlotItem(int slot, Common::String &name) const {
+	if (slot < 0 || slot >= kSlotCount || !_slots[slot].active)
+		return false;
+	name = _slots[slot].name;
+	return true;
+}
+
+const Graphics::Surface *Inventory::getSlotSurface(int slot) const {
+	if (slot < 0 || slot >= kSlotCount || !_slots[slot].active)
+		return nullptr;
+	return _slots[slot].surface;
+}
+
 bool Inventory::removeItem(const Common::String &name, bool clearHeldIfMatch) {
 	// Original FUN_0041a2c0 case 0x46: if the held item matches, only the
 	// held cursor is cleared; otherwise the inventory slot is removed.

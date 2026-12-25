@@ -92,6 +92,8 @@ protected:
 	byte _pointRotate;
 	/** True while any active macro is locked (original DAT_006c0488). */
 	bool _scriptLocked;
+	/** SAVABLE flag (original DAT_0087686e), reset on scene start. */
+	bool _saveable;
 	/** True while Jack is auto-walking to a CHKDISTANCE step-aside point (DAT_006db11d). */
 	bool _checkDistanceAutoWalk;
 	/** Jack's click/script WalkTo waypoint path (original DAT_0089d318/1a, DAT_00728108). */
@@ -421,6 +423,10 @@ public:
 	void scrollCallbackRight(uint32 time);
 	bool isPointRotate() const { return _pointRotate != 0; }
 	void setPointRotate(int value) { _pointRotate = (byte)value; }
+	/** SAVABLE command (original interpreter case 0xa0). */
+	void setSaveable(bool saveable) { _saveable = saveable; }
+	/** Applies the original b660 scene/LAST restrictions plus SAVABLE. */
+	bool isSaveableForNewSave() const;
 
 	/** Sprite-shadow commands (SETSHADOW and friends). */
 	void setShadow(const Common::String &id, int mode);

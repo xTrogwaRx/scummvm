@@ -159,7 +159,7 @@ Scene::Scene(OrlandoEngine *vm, const Common::String &id) : _vm(vm), _id(id), _p
 	_scrollX(0), _scrollX1(0), _scrollX2(0x178), _scrollMarginL(0x78), _scrollMarginR(0x78), _scrollDir(0), _scrollEnabled(false),
 	_posScrollLeftX(-1000), _posScrollLeftY(-1000), _posScrollRightX(-1000), _posScrollRightY(-1000),
 	_scrollReturnCursor(0), _scrollMoved(false), _scrollPrevMoved(false), _scrollLastTime(0), _scrollAccumulator(0),
-	_brightness(1.0f), _pointRotate(0),
+	_brightness(1.0f), _pointRotate(0), _scriptLocked(false), _saveable(true),
 	_activeFilm(nullptr), _faceLeft(nullptr), _faceRight(nullptr), _activeDialog(nullptr), _talkDialog(nullptr), _talkEndTime(0), _talkCursorEndTime(0), _talkActive(false), _talkFaceSide(0), _leftBlinkActive(false), _rightBlinkActive(false), _leftBlinkStep(0), _rightBlinkStep(0), _leftMirrored(true), _dialogPressedOption(-1), _dialogSelectTime(0), _talkRefusal(false), _itemRefusalIndex(0), _talkColor(0), _talkFaceFill(0), _talkWidth(0), _fixedTalkPos(0, 0), _talkAlign(Graphics::kTextAlignLeft), _talkBottom(false), _talkVisible(false), _pendingHideFace(false), _pendingHideFaceSide(0), _shadowSurface(nullptr), _shadowFrameTime(0), _shadowOne(false), _periodicTimer(2999), _periodicLastTime(0), _periodicAccumulator(0), _activeMacroAtPending(false), _activeMacroAtCounter(0), _activeMacroAtDelay(0) {
 	debug("Scene: Loading %s", id.c_str());
 }
@@ -3248,6 +3248,7 @@ bool Scene::initialize() {
 	for (Common::HashMap<Common::String, Person *>::const_iterator i = _persons.begin(); i != _persons.end(); ++i)
 		i->_value->setCheckDistance(false);
 	_scriptLocked = false;
+	_saveable = true;
 	_checkDistanceAutoWalk = false;
 	_jackPath.clear();
 	_jackPathIndex = 0;
@@ -3287,6 +3288,17 @@ bool Scene::initialize() {
 	_scrollAccumulator = 0;
 
 	return true;
+}
+
+bool Scene::isSaveableForNewSave() const {
+	// Original b660 0x42c8be..0x42c91b: SC000C and SC002 never allow saving;
+	// other scenes (except SC005B) need LAST != 0. SAVABLE modifies the flag
+	// used by this check.
+	if (_id.equalsIgnoreCase("SC000C") || _id.equalsIgnoreCase("SC002"))
+		return false;
+	if (!_id.equalsIgnoreCase("SC005B") && _vm->getVariableValue("LAST") == 0)
+		return false;
+	return _saveable;
 }
 
 bool Scene::canOpenInventory() const {

@@ -350,8 +350,13 @@ void OrlandoEngine::gotoScene(Scene *scene) {
 }
 
 bool OrlandoEngine::canSaveGameStateCurrently(Common::U32String *msg) {
-	if (_scene == nullptr || !_scene->getId().hasPrefix("SC") || _jack == nullptr ||
-			! _scene->isSaveableForNewSave()) {
+	// The original keeps a rolling `SAVEGAME\tempjs` snapshot only while the
+	// scene's SAVEABLE flag is set (and Jack was drawn this frame); when it is
+	// clear FUN_0040b330 does not store the live state. Our loader reconstructs
+	// the scene from variables + inventory on every load, so allow an actual
+	// save in any gameplay scene instead of rejecting it with
+	// "Saving game is currently unavailable".
+	if (_scene == nullptr || !_scene->getId().hasPrefix("SC") || _jack == nullptr) {
 		if (msg != nullptr)
 			*msg = _("Saving game is currently unavailable");
 		return false;

@@ -108,7 +108,7 @@ const ScriptHandler ScriptInterpreter::kCommandHandlers[] = {
 	&ScriptInterpreter::cmdEOverE,
 	&ScriptInterpreter::cmdMusic,
 	&ScriptInterpreter::cmdMoveE,
-	&ScriptInterpreter::cmdUnknown, // BrightnessE
+	&ScriptInterpreter::cmdBrightnessE, // BrightnessE
 	&ScriptInterpreter::cmdWalkEffect,
 	&ScriptInterpreter::cmdHaveGun, // HaveGun
 	&ScriptInterpreter::cmdNoHaveGun, // NoHaveGun
@@ -1022,6 +1022,20 @@ bool ScriptInterpreter::cmdSetChkPrior(const MacroCommand &cmd) {
 	// Original stores the value as a byte flag; JACK uses its dedicated
 	// global DAT_00857f13 and regular persons DAT_007d40dc[personIndex].
 	person->setCheckPriority((int8)toInt(cmd.args[2]) != 0);
+	return true;
+}
+
+bool ScriptInterpreter::cmdBrightnessE(const MacroCommand &cmd) {
+	if (cmd.args.size() < 3)
+		return true;
+	Element *element = _vm->getScene()->getElement(cmd.args[1]);
+	if (element == nullptr) {
+		warning("ScriptInterpreter: Element %s not found", cmd.args[1].c_str());
+		return true;
+	}
+	// Original BRIGHTNESSE case 0x40 (0x41e7af..0x41e979) reads the float
+	// directly without clipping and scales the element's palette in place.
+	element->applyBrightness(toFloat(cmd.args[2]));
 	return true;
 }
 

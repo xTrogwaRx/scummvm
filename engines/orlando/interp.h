@@ -326,6 +326,11 @@ class ScriptInterpreter {
 	 * Sets the scene brightness multiplier.
 	 */
 	bool cmdBrightness(const MacroCommand &cmd);
+	/**
+	 * BRIGHTNESSE <element> <value>
+	 * Scales the PBM element's palette brightness in place.
+	 */
+	bool cmdBrightnessE(const MacroCommand &cmd);
 	/** SHADOWBY <file> <x> <y> <mode> */
 	bool cmdShadowBy(const MacroCommand &cmd);
 	/** SETSHADOW <object> <mode> */

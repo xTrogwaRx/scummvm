@@ -74,6 +74,14 @@ public:
 
 	bool load(TextParser &parser, Scene *scene);
 	Graphics::Surface *loadSurface(const Common::String &name, Scene *scene);
+	/**
+	 * Original BRIGHTNESSE: scales the 128-entry RGB565 palette of this PBM
+	 * image in place (truncating each component, forcing zero components of
+	 * non-zero colors to 1) and redraws the element window. The port's
+	 * 8bpp loader expands palette entries into the RGB565 surface, so scaling
+	 * every non-zero pixel is visually equivalent (including repeated calls).
+	 */
+	void applyBrightness(float brightness);
 	void update(uint32 time) const;
 	void draw() const;
 	bool contains(const Common::Point &pos) const;

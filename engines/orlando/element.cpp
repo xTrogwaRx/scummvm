@@ -74,6 +74,48 @@ Graphics::Surface *Element::loadSurface(const Common::String &name, Scene *scene
 	return scene->loadSurface(name, ABS(_bpp));
 }
 
+namespace {
+
+// Original BRIGHTNESSE (FUN_0041a2c0 case 0x40, 0x41e7af..0x41e979)
+// scales the 5/6/5 RGB components of every non-zero palette entry with
+// __ftol truncation and forces zero components to 1. The port expands the
+// 8bpp palette into the surface at load time, so applying the same formula
+// to every non-zero pixel matches the original palette mutation in place.
+inline uint16 scaleElementBrightness(uint16 color, float brightness) {
+	uint16 r = (color >> 11) & 0x1f;
+	uint16 g = (color >> 5) & 0x3f;
+	uint16 b = color & 0x1f;
+	r = (uint16)(r * brightness);
+	g = (uint16)(g * brightness);
+	b = (uint16)(b * brightness);
+	if (r == 0)
+		r = 1;
+	if (g == 0)
+		g = 1;
+	if (b == 0)
+		b = 1;
+	return (r << 11) | (g << 5) | b;
+}
+
+} // End of anonymous namespace
+
+void Element::applyBrightness(float brightness) {
+	if (_surface == nullptr)
+		return;
+	if (_surface->format.bytesPerPixel == 2) {
+		uint16 *pixels = (uint16 *)_surface->getPixels();
+		const int pitch = _surface->pitch / 2;
+		for (int y = 0; y < _surface->h; y++) {
+			uint16 *row = pixels + y * pitch;
+			for (int x = 0; x < _surface->w; x++) {
+				if (row[x] != 0)
+					row[x] = scaleElementBrightness(row[x], brightness);
+			}
+		}
+	}
+	draw();
+}
+
 void Element::update(uint32 time) const {
 	if (_anim != nullptr) {
 		_anim->nextFrame(time, this);

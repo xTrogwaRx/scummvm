@@ -287,7 +287,8 @@ class ScriptInterpreter {
 	bool cmdSetPositionE(const MacroCommand &cmd);
 	/**
 	 * SETPOSITIONEV <element> <x> <y>
-	 * Approximated by cmdSetPositionE; logs a warning before delegating.
+	 * Original parser 0x70 / case 0x6f: literal element position update that
+	 * writes descriptor and element coordinate arrays directly.
 	 */
 	bool cmdSetPositionEV(const MacroCommand &cmd);
 	bool cmdSetPosXY(const MacroCommand &cmd);

@@ -919,8 +919,24 @@ bool ScriptInterpreter::cmdSetPositionE(const MacroCommand &cmd) {
 }
 
 bool ScriptInterpreter::cmdSetPositionEV(const MacroCommand &cmd) {
-	warning("ScriptInterpreter: SETPOSITIONEV is using the SETPOSITIONE fallback");
-	return cmdSetPositionE(cmd);
+	if (cmd.args.size() < 4)
+		return true;
+	// Original parser 0x70 (SETPOSITIONEV) accepts literal x/y only (no
+	// variable flags like SETPOSITIONE) and resolves the element name to its
+	// name-table index (FUN_004131d0). Interpreter case 0x6f (0x41d...):
+	// maps that index through FUN_00413310/FUN_00477b70, writes the image
+	// descriptor x/y fields (DAT_00b2ffe2/00b2ffe4) and the per-element
+	// DAT_007c6468/DAT_007cc530 arrays directly, without FUN_00477bf0's
+	// placement/dirty-rect path. In the port descriptor and element position
+	// are unified in Element::_pos, so update it and redraw the window.
+	Scene *scene = _vm->getScene();
+	Element *element = scene != nullptr ? scene->getElement(cmd.args[1]) : nullptr;
+	if (element == nullptr) {
+		warning("ScriptInterpreter: SETPOSITIONEV: Element %s not found", cmd.args[1].c_str());
+		return true;
+	}
+	element->setPosition(Common::Point(toInt(cmd.args[2]), toInt(cmd.args[3])));
+	return true;
 }
 
 bool ScriptInterpreter::cmdSetPosXY(const MacroCommand &cmd) {

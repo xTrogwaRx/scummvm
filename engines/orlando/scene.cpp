@@ -3519,9 +3519,11 @@ bool Scene::run() {
 		if (bulletConsumed) {
 			// The bullet menu consumed this frame's mouse input; do not let
 			// the same left click activate scene elements or walk areas.
-		} else if (_activeFilm != nullptr && _vm->getMouse()->getLeftButton() == kButtonReleased) {
-			_activeFilm->stop();
-			_activeFilm = nullptr;
+		} else if (_activeFilm != nullptr) {
+			// Original RUNFILMP (FUN_0040f3f0) runs synchronously until all
+			// frames and the final post-delay finish; there is no mouse check
+			// in that loop. Swallow clicks while the film is active so they
+			// cannot skip it or activate scene macros.
 		} else if (_activeDialog == nullptr && _talkVisible && (_talkDialog != nullptr || _talkRefusal) &&
 				_vm->getMouse()->getLeftButton() == kButtonReleased) {
 			// The original lets a click cut off the current subtitle/voice,
